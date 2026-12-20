@@ -1,0 +1,9 @@
+bin/
+obj/
+dist/
+macos/build/
+*.user
+*.suo
+*.pdb
+*.log
+.DS_Store

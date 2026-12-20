@@ -1,0 +1,93 @@
+<Window x:Class="Vesper.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Vesper"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        Topmost="True"
+        ShowInTaskbar="True"
+        Background="#080809"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        KeyDown="Window_KeyDown"
+        MouseMove="Window_MouseMove"
+        MouseLeftButtonDown="Window_MouseLeftButtonDown">
+    <Grid x:Name="RootGrid">
+        <!-- Custom calm background style layer -->
+        <Canvas x:Name="BgLayer" IsHitTestVisible="False"/>
+
+        <!-- Subtle dotted snap grid shown only while customizing -->
+        <Canvas x:Name="EditGridCanvas" Visibility="Collapsed" IsHitTestVisible="False"/>
+
+        <!-- Main widget stage with OLED pixel drift transform -->
+        <Canvas x:Name="WidgetStage" Background="Transparent">
+            <Canvas.RenderTransform>
+                <TranslateTransform x:Name="ShiftTransform" X="0" Y="0"/>
+            </Canvas.RenderTransform>
+        </Canvas>
+
+        <!-- Dimming overlay (softens glare at night) -->
+        <Rectangle x:Name="DimScrim" Fill="Black" Opacity="0" IsHitTestVisible="False"/>
+
+        <!-- Whisper-quiet top-right floating toolbar (fades in on mouse move) -->
+        <Border x:Name="HudBar"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Margin="0,18,22,0"
+                CornerRadius="18"
+                Padding="8,5"
+                BorderThickness="1"
+                Opacity="0"
+                IsHitTestVisible="False">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border x:Name="BtnEdit" CornerRadius="13" Padding="12,5" Cursor="Hand" Margin="0,0,4,0" Tag="interactive">
+                    <TextBlock x:Name="BtnEditLabel" Text="Customize" FontSize="11.5" FontFamily="Segoe UI Semibold"/>
+                </Border>
+                <Border x:Name="BtnTheme" CornerRadius="13" Padding="12,5" Cursor="Hand" Margin="0,0,4,0" Tag="interactive">
+                    <TextBlock x:Name="BtnThemeLabel" Text="Theme" FontSize="11.5" FontFamily="Segoe UI Semibold"/>
+                </Border>
+                <Border x:Name="BtnSettings" CornerRadius="13" Padding="12,5" Cursor="Hand" Margin="0,0,4,0" Tag="interactive">
+                    <TextBlock x:Name="BtnSettingsLabel" Text="Settings" FontSize="11.5" FontFamily="Segoe UI Semibold"/>
+                </Border>
+                <Border x:Name="BtnExit" CornerRadius="13" Padding="12,5" Cursor="Hand" Tag="interactive">
+                    <TextBlock x:Name="BtnExitLabel" Text="Exit  Esc" FontSize="11.5" FontFamily="Segoe UI Semibold"/>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- Bottom customize dock shown only while in Edit Mode -->
+        <Border x:Name="EditDock"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                Margin="0,0,0,20"
+                CornerRadius="18"
+                Padding="14,9"
+                BorderThickness="1"
+                Visibility="Collapsed"
+                Tag="interactive">
+            <StackPanel>
+                <StackPanel x:Name="AddWidgetRow" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,6"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <TextBlock x:Name="EditHintText" Text="Drag widgets to move  ·  Drag corner to resize  ·  Scroll over widget to scale text  ·  " FontSize="10.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <StackPanel x:Name="PresetRow" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <Border x:Name="BtnDoneEdit" CornerRadius="12" Padding="14,5" Cursor="Hand" Tag="interactive">
+                        <TextBlock x:Name="BtnDoneEditLabel" Text="Done" FontSize="11.5" FontFamily="Segoe UI Semibold"/>
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Subtle transient toast (e.g. theme name switched / Esc hint on launch) -->
+        <Border x:Name="ToastBadge"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Bottom"
+                Margin="24,0,0,22"
+                CornerRadius="12"
+                Padding="12,6"
+                BorderThickness="1"
+                Opacity="0"
+                IsHitTestVisible="False">
+            <TextBlock x:Name="ToastText" Text="" FontSize="11" FontFamily="Segoe UI Semibold"/>
+        </Border>
+    </Grid>
+</Window>

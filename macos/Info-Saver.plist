@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleExecutable</key>
+    <string>Vesper</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.vesper.screensaver</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>Vesper</string>
+    <key>CFBundlePackageType</key>
+    <string>BNDL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>12.0</string>
+    <key>NSPrincipalClass</key>
+    <string>VesperSaverView</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Used only to fetch hyper-local weather for your current area.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Optional: used by the Vesper audio visualizer (works with loopback devices like BlackHole or microphone).</string>
+</dict>
+</plist>

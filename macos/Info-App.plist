@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleExecutable</key>
+    <string>Vesper</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.vesper.app</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>Vesper</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>12.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Used only to fetch hyper-local weather for your current area.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Optional: used by the Vesper audio visualizer (works with loopback devices like BlackHole or microphone).</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Used to display and control now-playing music from Spotify or Apple Music.</string>
+</dict>
+</plist>

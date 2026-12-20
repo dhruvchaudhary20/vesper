@@ -1,0 +1,692 @@
+<Window x:Class="Vesper.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Vesper Settings"
+        Width="880"
+        Height="640"
+        MinWidth="740"
+        MinHeight="520"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource ThemeBg}"
+        Foreground="{DynamicResource ThemeText}"
+        FontFamily="Segoe UI"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+    <Window.Resources>
+        <!-- Dynamic theme brushes updated live when switching palettes -->
+        <SolidColorBrush x:Key="ThemeBg" Color="#080809"/>
+        <SolidColorBrush x:Key="ThemeRail" Color="#060607"/>
+        <SolidColorBrush x:Key="ThemeSurface" Color="#111113"/>
+        <SolidColorBrush x:Key="ThemeSurfaceAlt" Color="#18181B"/>
+        <SolidColorBrush x:Key="ThemeBorder" Color="#242320"/>
+        <SolidColorBrush x:Key="ThemeText" Color="#E2DCD2"/>
+        <SolidColorBrush x:Key="ThemeMuted" Color="#8A847B"/>
+        <SolidColorBrush x:Key="ThemeAccent" Color="#C49B63"/>
+        <SolidColorBrush x:Key="ThemeAccentDim" Color="#33281A"/>
+
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontFamily" Value="Segoe UI Semibold"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeText}"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+        <Style x:Key="SectionSub" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeMuted}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,0,0,16"/>
+        </Style>
+        <Style x:Key="CardGroup" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource ThemeSurface}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="18,14"/>
+            <Setter Property="Margin" Value="0,0,0,14"/>
+        </Style>
+        <Style x:Key="GroupTag" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="FontFamily" Value="Segoe UI Semibold"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeAccent}"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+        <Style x:Key="RowLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeText}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="RowValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeMuted}"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <!-- Modern minimal dark ScrollBar -->
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="7"/>
+            <Setter Property="MinWidth" Value="7"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border Background="#2C2A27" CornerRadius="3.5" Margin="1,4"/>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Modern pill Toggle Switch replacing CheckBox -->
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeText}"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,5"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid Background="Transparent">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ContentPresenter Grid.Column="0" VerticalAlignment="Center" Margin="0,0,14,0" RecognizesAccessKey="True"/>
+                            <Border x:Name="Track" Grid.Column="1" Width="38" Height="20" CornerRadius="10"
+                                    Background="{DynamicResource ThemeSurfaceAlt}" BorderBrush="{DynamicResource ThemeBorder}" BorderThickness="1" VerticalAlignment="Center">
+                                <Ellipse x:Name="Knob" Width="12" Height="12" Fill="{DynamicResource ThemeMuted}"
+                                         HorizontalAlignment="Left" VerticalAlignment="Center" Margin="3,0,0,0">
+                                    <Ellipse.RenderTransform>
+                                        <TranslateTransform x:Name="KnobShift" X="0"/>
+                                    </Ellipse.RenderTransform>
+                                </Ellipse>
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource ThemeAccent}"/>
+                                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource ThemeAccent}"/>
+                                <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource ThemeBg}"/>
+                                <Setter TargetName="Knob" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <TranslateTransform X="18"/>
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Track" Property="Opacity" Value="0.88"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Compact CheckBox variant for dense inline rows -->
+        <Style x:Key="CompactSwitch" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeText}"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" Background="Transparent" VerticalAlignment="Center">
+                            <Border x:Name="Track" Width="30" Height="16" CornerRadius="8"
+                                    Background="{DynamicResource ThemeSurfaceAlt}" BorderBrush="{DynamicResource ThemeBorder}" BorderThickness="1" Margin="0,0,8,0">
+                                <Ellipse x:Name="Knob" Width="10" Height="10" Fill="{DynamicResource ThemeMuted}"
+                                         HorizontalAlignment="Left" VerticalAlignment="Center" Margin="2,0,0,0">
+                                    <Ellipse.RenderTransform>
+                                        <TranslateTransform x:Name="KnobShift" X="0"/>
+                                    </Ellipse.RenderTransform>
+                                </Ellipse>
+                            </Border>
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource ThemeAccent}"/>
+                                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource ThemeAccent}"/>
+                                <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource ThemeBg}"/>
+                                <Setter TargetName="Knob" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <TranslateTransform X="14"/>
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Ultra-slim modern Slider -->
+        <Style TargetType="Slider">
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid VerticalAlignment="Center" Height="22">
+                            <Border Height="4" CornerRadius="2" Background="{DynamicResource ThemeSurfaceAlt}" VerticalAlignment="Center"/>
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static Slider.DecreaseLarge}">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border Height="4" CornerRadius="2" Background="{DynamicResource ThemeAccent}" VerticalAlignment="Center"/>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static Slider.IncreaseLarge}">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border Height="12" Background="Transparent"/>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Grid Width="16" Height="16">
+                                                    <Ellipse Width="14" Height="14" Fill="{DynamicResource ThemeText}" Stroke="{DynamicResource ThemeAccent}" StrokeThickness="2"/>
+                                                </Grid>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Modern dark rounded TextBox -->
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource ThemeSurfaceAlt}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeText}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource ThemeAccent}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ThemeAccent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Modern pill Buttons -->
+        <Style x:Key="DarkBtn" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource ThemeSurfaceAlt}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeText}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="11,6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontFamily" Value="Segoe UI Semibold"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.85"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.7"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="AccentBtn" TargetType="Button" BasedOn="{StaticResource DarkBtn}">
+            <Setter Property="Background" Value="{DynamicResource ThemeAccentDim}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccent}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeAccent}"/>
+        </Style>
+
+        <!-- Modern dark ComboBox -->
+        <Style TargetType="ComboBox">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeText}"/>
+            <Setter Property="Background" Value="{DynamicResource ThemeSurfaceAlt}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton IsChecked="{Binding Path=IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          Focusable="False" ClickMode="Press">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border Background="{DynamicResource ThemeSurfaceAlt}" BorderBrush="{DynamicResource ThemeBorder}" BorderThickness="1" CornerRadius="9" Padding="11,6">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <ContentPresenter Grid.Column="0" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="1" Text="▾" Foreground="{DynamicResource ThemeMuted}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                            </Grid>
+                                        </Border>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                                <ContentPresenter Content="{TemplateBinding SelectionBoxItem}"
+                                                  ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                                  VerticalAlignment="Center"
+                                                  HorizontalAlignment="Left"
+                                                  TextElement.Foreground="{DynamicResource ThemeText}"/>
+                            </ToggleButton>
+                            <Popup Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
+                                <Border Background="{DynamicResource ThemeSurface}" BorderBrush="{DynamicResource ThemeBorder}" BorderThickness="1" CornerRadius="10" Margin="0,4,0,0" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="250" Padding="4">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <StackPanel IsItemsHost="True"/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeText}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="7">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ThemeSurfaceAlt}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ThemeAccentDim}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="206"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Left Sidebar -->
+        <Border Grid.Column="0" Background="{DynamicResource ThemeRail}" BorderBrush="{DynamicResource ThemeBorder}" BorderThickness="0,0,1,0" Padding="14,22">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Top" Margin="8,0,0,22">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="10" Height="10" CornerRadius="5" Background="{DynamicResource ThemeAccent}" Margin="0,0,8,0"/>
+                        <TextBlock Text="VESPER" FontSize="15" FontFamily="Segoe UI Semibold" Foreground="{DynamicResource ThemeText}"/>
+                    </StackPanel>
+                    <TextBlock Text="Minimal Desk &amp; Screensaver" FontSize="10.5" Foreground="{DynamicResource ThemeMuted}" Margin="18,3,0,0"/>
+                </StackPanel>
+
+                <StackPanel x:Name="NavStack" DockPanel.Dock="Top"/>
+
+                <StackPanel DockPanel.Dock="Bottom">
+                    <Button x:Name="BtnLaunchNow" Content="Launch Vesper" Style="{StaticResource AccentBtn}" Margin="0,0,0,7" Click="BtnLaunchNow_Click"/>
+                    <Button x:Name="BtnSaveClose" Content="Save &amp; Close" Style="{StaticResource DarkBtn}" Click="BtnSaveClose_Click"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Content Area -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="28,24,26,24">
+            <Grid x:Name="PagesHost">
+
+                <!-- 1. LAYOUT & WIDGETS -->
+                <StackPanel x:Name="PageLayout">
+                    <TextBlock Text="Layout &amp; Widgets" Style="{StaticResource SectionTitle}"/>
+                    <TextBlock Text="Choose a curated preset or customize each widget individually. Press E inside Vesper to drag, resize, and scale visually." Style="{StaticResource SectionSub}"/>
+
+                    <Border Style="{StaticResource CardGroup}">
+                        <StackPanel>
+                            <TextBlock Text="PRESETS" Style="{StaticResource GroupTag}"/>
+                            <WrapPanel x:Name="PresetButtonsPanel"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardGroup}">
+                        <StackPanel>
+                            <TextBlock Text="WIDGETS ON SCREEN" Style="{StaticResource GroupTag}"/>
+                            <StackPanel x:Name="WidgetRowsPanel"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- 2. THEMES & UI -->
+                <StackPanel x:Name="PageThemes" Visibility="Collapsed">
+                    <TextBlock Text="Themes &amp; UI" Style="{StaticResource SectionTitle}"/>
+                    <TextBlock Text="Restrained, low-glare palettes built for dark rooms. Changes preview immediately across Settings." Style="{StaticResource SectionSub}"/>
+
+                    <UniformGrid x:Name="ThemeCardsPanel" Columns="3" Margin="0,0,0,8"/>
+
+                    <Border Style="{StaticResource CardGroup}">
+                        <StackPanel>
+                            <TextBlock Text="CUSTOM ACCENT COLOR" Style="{StaticResource GroupTag}"/>
+                            <CheckBox x:Name="ChkCustomAccent" Content="Override theme accent with custom color" Checked="OnThemeControlChanged" Unchecked="OnThemeControlChanged"/>
+                            <WrapPanel x:Name="AccentSwatchesPanel" Margin="0,8,0,8"/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Hex" Style="{StaticResource RowLabel}" Foreground="{DynamicResource ThemeMuted}" Margin="0,0,8,0"/>
+                                <TextBox x:Name="TxtAccentHex" Width="96" Text="#C49B63" LostFocus="TxtAccentHex_LostFocus"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardGroup}">
+                        <StackPanel>
+                            <TextBlock Text="SURFACES, FONT &amp; BACKGROUND" Style="{StaticResource GroupTag}"/>
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="175"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Font Family" Style="{StaticResource RowLabel}"/>
+                                <ComboBox x:Name="CmbFont" Grid.Column="1" Width="210" HorizontalAlignment="Left"/>
+                            </Grid>
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="175"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Background Style" Style="{StaticResource RowLabel}"/>
+                                <ComboBox x:Name="CmbBgStyle" Grid.Column="1" Width="210" HorizontalAlignment="Left"/>
+                            </Grid>
+                            <Grid Margin="0,2,0,8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="175"/><ColumnDefinition Width="*"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Card Opacity" Style="{StaticResource RowLabel}"/>
+                                <Slider x:Name="SldCardOpacity" Grid.Column="1" Minimum="0" Maximum="1" TickFrequency="0.02" ValueChanged="AnySlider_ValueChanged"/>
+                                <TextBlock x:Name="LblCardOpacity" Grid.Column="2" Text="96%" Style="{StaticResource RowValue}"/>
+                            </Grid>
+                            <Grid Margin="0,2,0,8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="175"/><ColumnDefinition Width="*"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Card Corner Radius" Style="{StaticResource RowLabel}"/>
+                                <Slider x:Name="SldRadius" Grid.Column="1" Minimum="0" Maximum="38" TickFrequency="2" ValueChanged="AnySlider_ValueChanged"/>
+                                <TextBlock x:Name="LblRadius" Grid.Column="2" Text="24" Style="{StaticResource RowValue}"/>
+                            </Grid>
+                            <Grid Margin="0,2,0,8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="175"/><ColumnDefinition Width="*"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Widget Gap / Padding" Style="{StaticResource RowLabel}"/>
+                                <Slider x:Name="SldSpacing" Grid.Column="1" Minimum="0" Maximum="18" TickFrequency="1" ValueChanged="AnySlider_ValueChanged"/>
+                                <TextBlock x:Name="LblSpacing" Grid.Column="2" Text="0px" Style="{StaticResource RowValue}"/>
+                            </Grid>
+                            <Grid Margin="0,2,0,8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="175"/><ColumnDefinition Width="*"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Brightness Dimming" Style="{StaticResource RowLabel}"/>
+                                <Slider x:Name="SldDim" Grid.Column="1" Minimum="0" Maximum="0.72" TickFrequency="0.02" ValueChanged="AnySlider_ValueChanged"/>
+                                <TextBlock x:Name="LblDim" Grid.Column="2" Text="0%" Style="{StaticResource RowValue}"/>
+                            </Grid>
+                            <CheckBox x:Name="ChkBorders" Content="Subtle card hairline borders"/>
+                            <CheckBox x:Name="ChkOledShift" Content="Subtle pixel shift (burn-in protection)"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardGroup}">
+                        <StackPanel>
+                            <TextBlock Text="NIGHT RED &amp; BEHAVIOR" Style="{StaticResource GroupTag}"/>
+                            <CheckBox x:Name="ChkAutoNight" Content="Auto-switch to Night Red during night hours"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,6,0,10">
+                                <TextBlock Text="Start hour (0–23)" Style="{StaticResource RowLabel}" Foreground="{DynamicResource ThemeMuted}" Margin="0,0,8,0"/>
+                                <TextBox x:Name="TxtNightStart" Width="56" Margin="0,0,20,0"/>
+                                <TextBlock Text="End hour (0–23)" Style="{StaticResource RowLabel}" Foreground="{DynamicResource ThemeMuted}" Margin="0,0,8,0"/>
+                                <TextBox x:Name="TxtNightEnd" Width="56"/>
+                            </StackPanel>
+                            <CheckBox x:Name="ChkSnapGrid" Content="Snap widgets to alignment grid while editing"/>
+                            <CheckBox x:Name="ChkDimOthers" Content="Black out secondary monitors"/>
+                            <CheckBox x:Name="ChkExitMouse" Content="Exit screensaver on mouse move (off = Esc or double-click)"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- 3. CLOCK -->
+                <StackPanel x:Name="PageClock" Visibility="Collapsed">
+                    <TextBlock Text="Clock" Style="{StaticResource SectionTitle}"/>
+                    <TextBlock Text="Switch between Fliqlo flip cards, Vesper stacked typography, analog dial, minimal line, or dual world clocks." Style="{StaticResource SectionSub}"/>
+
+                    <Border Style="{StaticResource CardGroup}">
+                        <StackPanel>
+                            <TextBlock Text="CLOCK STYLE" Style="{StaticResource GroupTag}"/>
+                            <ComboBox x:Name="CmbClockStyle" Width="230" HorizontalAlignment="Left" Margin="0,0,0,12"/>
+                            <CheckBox x:Name="Chk24Hour" Content="Use 24-hour format"/>
+                            <CheckBox x:Name="ChkShowSeconds" Content="Show seconds"/>
+                            <CheckBox x:Name="ChkShowDate" Content="Show date underneath"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardGroup}">
+                        <StackPanel>
+                            <TextBlock Text="WORLD CLOCK CITIES" Style="{StaticResource GroupTag}"/>
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <TextBox x:Name="TxtWorld1Label" Margin="0,0,10,0"/>
+                                <ComboBox x:Name="CmbWorld1Tz" Grid.Column="1"/>
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <TextBox x:Name="TxtWorld2Label" Margin="0,0,10,0"/>
+                                <ComboBox x:Name="CmbWorld2Tz" Grid.Column="1"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- 4. MUSIC & VISUALIZER -->
+                <StackPanel x:Name="PageMedia" Visibility="Collapsed">
+                    <TextBlock Text="Music &amp; Visualizer" Style="{StaticResource SectionTitle}"/>
+                    <TextBlock Text="Theme-matched low-glare album art, optional online synced lyrics (no disk bloat), and 12 sensitive audio visualizers." Style="{StaticResource SectionSub}"/>
+
+                    <Border Style="{StaticResource CardGroup}">
+                        <StackPanel>
+                            <TextBlock Text="ALBUM ART &amp; LYRICS" Style="{StaticResource GroupTag}"/>
+                            <CheckBox x:Name="ChkAlbumArt" Content="Show album artwork"/>
+                            <Grid Margin="0,8,0,8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="*"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Artwork Darkness (Scrim)" Style="{StaticResource RowLabel}"/>
+                                <Slider x:Name="SldArtDim" Grid.Column="1" Minimum="0" Maximum="0.80" TickFrequency="0.02" ValueChanged="AnySlider_ValueChanged"/>
+                                <TextBlock x:Name="LblArtDim" Grid.Column="2" Text="35%" Style="{StaticResource RowValue}"/>
+                            </Grid>
+                            <Grid Margin="0,2,0,8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="*"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Match Theme Color" Style="{StaticResource RowLabel}"/>
+                                <Slider x:Name="SldArtMatch" Grid.Column="1" Minimum="0" Maximum="1" TickFrequency="0.02" ValueChanged="AnySlider_ValueChanged"/>
+                                <TextBlock x:Name="LblArtMatch" Grid.Column="2" Text="58%" Style="{StaticResource RowValue}"/>
+                            </Grid>
+                            <Grid Margin="0,2,0,10">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="*"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Max Light Ceiling" Style="{StaticResource RowLabel}"/>
+                                <Slider x:Name="SldArtLuma" Grid.Column="1" Minimum="0.25" Maximum="0.90" TickFrequency="0.02" ValueChanged="AnySlider_ValueChanged"/>
+                                <TextBlock x:Name="LblArtLuma" Grid.Column="2" Text="68%" Style="{StaticResource RowValue}"/>
+                            </Grid>
+                            <CheckBox x:Name="ChkAlbumGlow" Content="Subtle ambient tint from artwork (disabled in Night Red)"/>
+                            <CheckBox x:Name="ChkFetchLyrics" Content="Enable online synced lyrics (LRCLIB, memory-only)"/>
+                            <CheckBox x:Name="ChkShowLyrics" Content="Show lyrics by default inside Music widget"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardGroup}">
+                        <StackPanel>
+                            <TextBlock Text="AUDIO VISUALIZER (12 STYLES)" Style="{StaticResource GroupTag}"/>
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Style" Style="{StaticResource RowLabel}"/>
+                                <ComboBox x:Name="CmbVisStyle" Grid.Column="1" Width="230" HorizontalAlignment="Left"/>
+                            </Grid>
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Color Mode" Style="{StaticResource RowLabel}"/>
+                                <ComboBox x:Name="CmbVisColor" Grid.Column="1" Width="230" HorizontalAlignment="Left"/>
+                            </Grid>
+                            <Grid Margin="0,2,0,8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="*"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Sensitivity" Style="{StaticResource RowLabel}"/>
+                                <Slider x:Name="SldVisSens" Grid.Column="1" Minimum="0.5" Maximum="6.0" TickFrequency="0.1" ValueChanged="AnySlider_ValueChanged"/>
+                                <TextBlock x:Name="LblVisSens" Grid.Column="2" Text="2.4" Style="{StaticResource RowValue}"/>
+                            </Grid>
+                            <Grid Margin="0,2,0,8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="*"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Smoothing" Style="{StaticResource RowLabel}"/>
+                                <Slider x:Name="SldVisSmooth" Grid.Column="1" Minimum="0.15" Maximum="0.92" TickFrequency="0.02" ValueChanged="AnySlider_ValueChanged"/>
+                                <TextBlock x:Name="LblVisSmooth" Grid.Column="2" Text="0.64" Style="{StaticResource RowValue}"/>
+                            </Grid>
+                            <Grid Margin="0,2,0,8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="*"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Bar / Point Count" Style="{StaticResource RowLabel}"/>
+                                <Slider x:Name="SldVisBars" Grid.Column="1" Minimum="16" Maximum="88" TickFrequency="4" IsSnapToTickEnabled="True" ValueChanged="AnySlider_ValueChanged"/>
+                                <TextBlock x:Name="LblVisBars" Grid.Column="2" Text="44" Style="{StaticResource RowValue}"/>
+                            </Grid>
+                            <Grid Margin="0,2,0,8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="*"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Bar Thickness" Style="{StaticResource RowLabel}"/>
+                                <Slider x:Name="SldVisWidth" Grid.Column="1" Minimum="0.25" Maximum="0.88" TickFrequency="0.02" ValueChanged="AnySlider_ValueChanged"/>
+                                <TextBlock x:Name="LblVisWidth" Grid.Column="2" Text="60%" Style="{StaticResource RowValue}"/>
+                            </Grid>
+                            <Grid Margin="0,2,0,10">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="185"/><ColumnDefinition Width="*"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Soft Glow Intensity" Style="{StaticResource RowLabel}"/>
+                                <Slider x:Name="SldVisGlow" Grid.Column="1" Minimum="0" Maximum="1" TickFrequency="0.05" ValueChanged="AnySlider_ValueChanged"/>
+                                <TextBlock x:Name="LblVisGlow" Grid.Column="2" Text="35%" Style="{StaticResource RowValue}"/>
+                            </Grid>
+                            <CheckBox x:Name="ChkVisAutoGain" Content="Auto-gain boost (reacts smoothly even at low volume)"/>
+                            <CheckBox x:Name="ChkVisIdle" Content="Gentle breathing wave when audio is silent"/>
+                            <CheckBox x:Name="ChkVisMirror" Content="Mirror vertically (for Bars style)"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- 5. POMODORO, WEATHER & SYSTEM -->
+                <StackPanel x:Name="PageWidgets" Visibility="Collapsed">
+                    <TextBlock Text="Pomodoro, Weather &amp; System" Style="{StaticResource SectionTitle}"/>
+                    <TextBlock Text="Fine-tune timers, pick your weather city, and toggle system metrics." Style="{StaticResource SectionSub}"/>
+
+                    <Border Style="{StaticResource CardGroup}">
+                        <StackPanel>
+                            <TextBlock Text="POMODORO TIMER" Style="{StaticResource GroupTag}"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                <StackPanel Margin="0,0,18,0">
+                                    <TextBlock Text="Focus (min)" FontSize="10.5" Foreground="{DynamicResource ThemeMuted}" Margin="0,0,0,4"/>
+                                    <TextBox x:Name="TxtPomoFocus" Width="76"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,18,0">
+                                    <TextBlock Text="Short Break (min)" FontSize="10.5" Foreground="{DynamicResource ThemeMuted}" Margin="0,0,0,4"/>
+                                    <TextBox x:Name="TxtPomoShort" Width="76"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Long Break (min)" FontSize="10.5" Foreground="{DynamicResource ThemeMuted}" Margin="0,0,0,4"/>
+                                    <TextBox x:Name="TxtPomoLong" Width="76"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <CheckBox x:Name="ChkPomoChime" Content="Play soft synthesized chime when phase ends"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardGroup}">
+                        <StackPanel>
+                            <TextBlock Text="WEATHER &amp; HYPER-LOCAL LOCATION" Style="{StaticResource GroupTag}"/>
+                            <TextBlock x:Name="LblSelectedCity" Text="Current: Auto-detect (GPS / Wi-Fi, fallback IP)" FontSize="12" Foreground="{DynamicResource ThemeAccent}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                            <TextBlock Text="Search any village, town, neighborhood, campus, postal/PIN code, or paste lat, lon (e.g. 28.6139, 77.2090)." FontSize="11" Foreground="{DynamicResource ThemeMuted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                            <DockPanel Margin="0,0,0,8">
+                                <Button x:Name="BtnCitySearch" DockPanel.Dock="Right" Content="Search" Style="{StaticResource AccentBtn}" Margin="8,0,0,0" Click="BtnCitySearch_Click"/>
+                                <TextBox x:Name="TxtCityQuery" KeyDown="TxtCityQuery_KeyDown"/>
+                            </DockPanel>
+                            <StackPanel x:Name="CityResultsPanel" Margin="0,0,0,6"/>
+                            <Grid Margin="0,4,0,8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="145"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Custom Display Name" Style="{StaticResource RowLabel}" Foreground="{DynamicResource ThemeMuted}" FontSize="11.5"/>
+                                <TextBox x:Name="TxtCityLabel" Grid.Column="1" ToolTip="Optional label shown on the Weather card (e.g. Home or Campus)"/>
+                            </Grid>
+                            <CheckBox x:Name="ChkWeatherF" Content="Display temperatures in Fahrenheit (°F)"/>
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button x:Name="BtnDetectGps" Content="Use Device Location (GPS / Wi-Fi)" Style="{StaticResource DarkBtn}" Margin="0,0,8,6" Click="BtnDetectGps_Click"/>
+                                <Button Content="Reset to Auto-Detect" Style="{StaticResource DarkBtn}" Margin="0,0,0,6" Click="BtnCityAuto_Click"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardGroup}">
+                        <StackPanel>
+                            <TextBlock Text="SYSTEM STATS METRICS" Style="{StaticResource GroupTag}"/>
+                            <CheckBox x:Name="ChkStatCpu" Content="CPU usage &amp; live sparkline"/>
+                            <CheckBox x:Name="ChkStatRam" Content="Memory (RAM)"/>
+                            <CheckBox x:Name="ChkStatDisk" Content="System disk free space"/>
+                            <CheckBox x:Name="ChkStatNet" Content="Network upload / download speed"/>
+                            <CheckBox x:Name="ChkStatBat" Content="Laptop battery &amp; charging state"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- 6. SCREENSAVER -->
+                <StackPanel x:Name="PageScreensaver" Visibility="Collapsed">
+                    <TextBlock Text="Windows Screensaver" Style="{StaticResource SectionTitle}"/>
+                    <TextBlock Text="Register Vesper.scr to replace Fliqlo. Clicking Install stores a stable copy under LocalAppData so moving your project folder won't break it." Style="{StaticResource SectionSub}"/>
+
+                    <Border Style="{StaticResource CardGroup}">
+                        <StackPanel>
+                            <TextBlock Text="SCREENSAVER REGISTRATION" Style="{StaticResource GroupTag}"/>
+                            <TextBlock x:Name="LblCurrentScr" Text="Current screensaver: ..." FontSize="12" Foreground="{DynamicResource ThemeMuted}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                                <TextBlock Text="Idle wait before Vesper starts (minutes)" Style="{StaticResource RowLabel}" Margin="0,0,12,0"/>
+                                <TextBox x:Name="TxtScrTimeout" Text="5" Width="64"/>
+                            </StackPanel>
+                            <WrapPanel Margin="0,0,0,10">
+                                <Button Content="Install as Windows Screensaver" Style="{StaticResource AccentBtn}" Margin="0,0,10,8" Click="BtnInstallScr_Click"/>
+                                <Button Content="Open Windows Screen Saver Settings" Style="{StaticResource DarkBtn}" Margin="0,0,10,8" Click="BtnOpenScrDlg_Click"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="LblScrStatus" Text="" FontSize="12" Foreground="{DynamicResource ThemeAccent}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardGroup}">
+                        <StackPanel>
+                            <TextBlock Text="KEYBOARD SHORTCUTS" Style="{StaticResource GroupTag}"/>
+                            <TextBlock Text="Esc / Double-Click   →   Exit Vesper&#x0a;E   →   Enter / Exit Customize mode (drag, resize, scroll to scale text)&#x0a;T   →   Cycle calm color themes&#x0a;S   →   Open Settings&#x0a;Space   →   Play / Pause music" FontSize="12" LineHeight="22" Foreground="{DynamicResource ThemeMuted}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</Window>
