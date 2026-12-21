@@ -98,6 +98,7 @@
     <Compile Include="Widgets\StopwatchWidget.cs" />
     <Compile Include="Widgets\WeatherWidget.cs" />
     <Compile Include="Widgets\SystemStatsWidget.cs" />
+    <Compile Include="Widgets\PetWidget.cs" />
     <Page Include="Views\MainWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>

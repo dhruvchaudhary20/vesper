@@ -9,6 +9,7 @@ namespace Vesper.Models
     {
         public string Id { get; set; }
         public string Kind { get; set; }
+        public int Page { get; set; }
         public bool Enabled { get; set; }
         public double X { get; set; }
         public double Y { get; set; }
@@ -21,6 +22,7 @@ namespace Vesper.Models
         {
             Id = Guid.NewGuid().ToString("N").Substring(0, 8);
             Kind = "Clock";
+            Page = 0;
             Enabled = true;
             X = 0.05;
             Y = 0.08;
@@ -44,6 +46,7 @@ namespace Vesper.Models
             {
                 Id = Id,
                 Kind = Kind,
+                Page = Page,
                 Enabled = Enabled,
                 X = X,
                 Y = Y,
@@ -133,7 +136,18 @@ namespace Vesper.Models
         // Calendar Notes (yyyy-MM-dd -> note text)
         public Dictionary<string, string> CalendarNotes { get; set; }
 
-        // Active layout preset & items
+        // Virtual Pet & Cozy Room
+        public PetState Pet { get; set; }
+        public bool PetAutoCare { get; set; }
+        public bool PetSyncWeather { get; set; }
+        public bool PetReactToMusic { get; set; }
+        public bool PetShowControlsAlways { get; set; }
+        public bool PetShowStatsMini { get; set; }
+
+        // Multi-page layout, active preset & items
+        public int PageCount { get; set; }
+        public int ActivePage { get; set; }
+        public List<string> PageNames { get; set; }
         public string ActivePreset { get; set; }
         public List<WidgetLayoutItem> Widgets { get; set; }
 
@@ -202,8 +216,18 @@ namespace Vesper.Models
             StatsShowBattery = true;
 
             CalendarNotes = new Dictionary<string, string>();
+            Pet = new PetState();
+            PetAutoCare = false;
+            PetSyncWeather = true;
+            PetReactToMusic = true;
+            PetShowControlsAlways = false;
+            PetShowStatsMini = true;
+
+            PageCount = 1;
+            ActivePage = 0;
+            PageNames = new List<string> { "Page 1" };
             ActivePreset = "Vesper Dual";
-            Widgets = CreatePreset("Vesper Dual");
+            Widgets = CreatePreset("Vesper Dual", 0);
         }
 
         public ClockStyle GetClockStyle()
@@ -292,6 +316,8 @@ namespace Vesper.Models
         {
             return new string[]
             {
+                "Cozy Studio",
+                "Cozy Room",
                 "Vesper Dual",
                 "Fliqlo Solo",
                 "Clock & Music",
@@ -301,72 +327,165 @@ namespace Vesper.Models
             };
         }
 
+        public void EnsurePages()
+        {
+            if (Widgets == null) Widgets = new List<WidgetLayoutItem>();
+            int maxItemPage = 0;
+            for (int i = 0; i < Widgets.Count; i++)
+            {
+                if (Widgets[i].Page < 0) Widgets[i].Page = 0;
+                if (Widgets[i].Page > maxItemPage) maxItemPage = Widgets[i].Page;
+            }
+            if (PageCount < 1) PageCount = Math.Max(1, maxItemPage + 1);
+            if (maxItemPage >= PageCount) PageCount = maxItemPage + 1;
+            if (PageNames == null) PageNames = new List<string>();
+            while (PageNames.Count < PageCount)
+                PageNames.Add("Page " + (PageNames.Count + 1));
+            if (PageNames.Count > PageCount)
+                PageNames.RemoveRange(PageCount, PageNames.Count - PageCount);
+            if (ActivePage < 0) ActivePage = 0;
+            if (ActivePage >= PageCount) ActivePage = PageCount - 1;
+        }
+
+        public string GetPageName(int page)
+        {
+            EnsurePages();
+            if (page >= 0 && page < PageNames.Count && !string.IsNullOrWhiteSpace(PageNames[page]))
+                return PageNames[page];
+            return "Page " + (page + 1);
+        }
+
+        public void SetPresetForPage(int page, string presetName)
+        {
+            EnsurePages();
+            page = Math.Max(0, Math.Min(PageCount - 1, page));
+            for (int i = Widgets.Count - 1; i >= 0; i--)
+            {
+                if (Widgets[i].Page == page)
+                    Widgets.RemoveAt(i);
+            }
+            Widgets.AddRange(CreatePreset(presetName, page));
+            if (page == ActivePage) ActivePreset = presetName;
+        }
+
+        public int AddPage()
+        {
+            EnsurePages();
+            int idx = PageCount;
+            PageCount++;
+            PageNames.Add("Page " + (idx + 1));
+            return idx;
+        }
+
+        public bool RemovePage(int page)
+        {
+            EnsurePages();
+            if (PageCount <= 1 || page < 0 || page >= PageCount) return false;
+            for (int i = Widgets.Count - 1; i >= 0; i--)
+            {
+                if (Widgets[i].Page == page) Widgets.RemoveAt(i);
+                else if (Widgets[i].Page > page) Widgets[i].Page--;
+            }
+            PageNames.RemoveAt(page);
+            PageCount--;
+            if (ActivePage >= PageCount) ActivePage = PageCount - 1;
+            return true;
+        }
+
         public static List<WidgetLayoutItem> CreatePreset(string name)
         {
+            return CreatePreset(name, 0);
+        }
+
+        public static List<WidgetLayoutItem> CreatePreset(string name, int page)
+        {
             List<WidgetLayoutItem> list = new List<WidgetLayoutItem>();
+            string pfx = (page == 0) ? "" : ("p" + page + "_");
+
+            if (name == "Cozy Studio")
+            {
+                list.Add(Make(pfx + "music", WidgetKind.Music, page, 0.020, 0.026, 0.298, 0.474, 0.92, true));
+                list.Add(Make(pfx + "clock", WidgetKind.Clock, page, 0.340, 0.045, 0.292, 0.455, 0.95, false));
+                list.Add(Make(pfx + "weather", WidgetKind.Weather, page, 0.656, 0.026, 0.146, 0.288, 0.88, true));
+                list.Add(Make(pfx + "pomo", WidgetKind.Pomodoro, page, 0.818, 0.026, 0.162, 0.288, 0.90, true));
+                list.Add(Make(pfx + "cal", WidgetKind.Calendar, page, 0.656, 0.342, 0.324, 0.262, 0.88, true));
+                list.Add(Make(pfx + "pet", WidgetKind.Pet, page, 0.020, 0.525, 0.598, 0.435, 1.00, true));
+                list.Add(Make(pfx + "vis", WidgetKind.Visualizer, page, 0.638, 0.625, 0.342, 0.335, 0.95, true));
+                return list;
+            }
+
+            if (name == "Cozy Room")
+            {
+                list.Add(Make(pfx + "pet", WidgetKind.Pet, page, 0.03, 0.05, 0.72, 0.90, 1.0, true));
+                list.Add(Make(pfx + "clock", WidgetKind.Clock, page, 0.77, 0.05, 0.20, 0.26, 0.82, true));
+                list.Add(Make(pfx + "weather", WidgetKind.Weather, page, 0.77, 0.34, 0.20, 0.26, 0.88, true));
+                list.Add(Make(pfx + "music", WidgetKind.Music, page, 0.77, 0.63, 0.20, 0.32, 0.82, true));
+                return list;
+            }
 
             if (name == "Fliqlo Solo")
             {
-                list.Add(Make("clock", WidgetKind.Clock, 0.08, 0.14, 0.84, 0.72, 1.3, false));
+                list.Add(Make(pfx + "clock", WidgetKind.Clock, page, 0.08, 0.14, 0.84, 0.72, 1.3, false));
                 return list;
             }
 
             if (name == "Clock & Music")
             {
-                list.Add(Make("clock", WidgetKind.Clock, 0.04, 0.07, 0.46, 0.56, 1.0, false));
-                list.Add(Make("music", WidgetKind.Music, 0.52, 0.07, 0.44, 0.56, 1.0, true));
-                list.Add(Make("vis", WidgetKind.Visualizer, 0.04, 0.67, 0.92, 0.25, 1.0, true));
+                list.Add(Make(pfx + "clock", WidgetKind.Clock, page, 0.04, 0.07, 0.46, 0.56, 1.0, false));
+                list.Add(Make(pfx + "music", WidgetKind.Music, page, 0.52, 0.07, 0.44, 0.56, 1.0, true));
+                list.Add(Make(pfx + "vis", WidgetKind.Visualizer, page, 0.04, 0.67, 0.92, 0.25, 1.0, true));
                 return list;
             }
 
             if (name == "Focus Desk")
             {
-                list.Add(Make("clock", WidgetKind.Clock, 0.04, 0.06, 0.44, 0.40, 0.95, true));
-                list.Add(Make("pomo", WidgetKind.Pomodoro, 0.04, 0.49, 0.44, 0.44, 1.0, true));
-                list.Add(Make("cal", WidgetKind.Calendar, 0.50, 0.06, 0.46, 0.48, 1.0, true));
-                list.Add(Make("stop", WidgetKind.Stopwatch, 0.50, 0.57, 0.225, 0.36, 0.95, true));
-                list.Add(Make("weather", WidgetKind.Weather, 0.74, 0.57, 0.22, 0.36, 0.9, true));
+                list.Add(Make(pfx + "clock", WidgetKind.Clock, page, 0.04, 0.06, 0.44, 0.40, 0.95, true));
+                list.Add(Make(pfx + "pomo", WidgetKind.Pomodoro, page, 0.04, 0.49, 0.44, 0.44, 1.0, true));
+                list.Add(Make(pfx + "cal", WidgetKind.Calendar, page, 0.50, 0.06, 0.46, 0.48, 1.0, true));
+                list.Add(Make(pfx + "stop", WidgetKind.Stopwatch, page, 0.50, 0.57, 0.225, 0.36, 0.95, true));
+                list.Add(Make(pfx + "weather", WidgetKind.Weather, page, 0.74, 0.57, 0.22, 0.36, 0.9, true));
                 return list;
             }
 
             if (name == "Audio Studio")
             {
-                list.Add(Make("music", WidgetKind.Music, 0.04, 0.06, 0.52, 0.52, 1.0, true));
-                list.Add(Make("clock", WidgetKind.Clock, 0.58, 0.06, 0.38, 0.28, 0.85, true));
-                list.Add(Make("stats", WidgetKind.SystemStats, 0.58, 0.37, 0.38, 0.21, 0.95, true));
-                list.Add(Make("vis", WidgetKind.Visualizer, 0.04, 0.61, 0.92, 0.33, 1.0, true));
+                list.Add(Make(pfx + "music", WidgetKind.Music, page, 0.04, 0.06, 0.52, 0.52, 1.0, true));
+                list.Add(Make(pfx + "clock", WidgetKind.Clock, page, 0.58, 0.06, 0.38, 0.28, 0.85, true));
+                list.Add(Make(pfx + "stats", WidgetKind.SystemStats, page, 0.58, 0.37, 0.38, 0.21, 0.95, true));
+                list.Add(Make(pfx + "vis", WidgetKind.Visualizer, page, 0.04, 0.61, 0.92, 0.33, 1.0, true));
                 return list;
             }
 
             if (name == "Full Dashboard")
             {
-                list.Add(Make("clock", WidgetKind.Clock, 0.03, 0.05, 0.36, 0.36, 0.9, true));
-                list.Add(Make("music", WidgetKind.Music, 0.41, 0.05, 0.32, 0.52, 0.95, true));
-                list.Add(Make("cal", WidgetKind.Calendar, 0.75, 0.05, 0.22, 0.42, 0.9, true));
-                list.Add(Make("weather", WidgetKind.Weather, 0.03, 0.44, 0.18, 0.26, 0.9, true));
-                list.Add(Make("pomo", WidgetKind.Pomodoro, 0.225, 0.44, 0.165, 0.26, 0.85, true));
-                list.Add(Make("stats", WidgetKind.SystemStats, 0.75, 0.50, 0.22, 0.20, 0.9, true));
-                list.Add(Make("vis", WidgetKind.Visualizer, 0.03, 0.73, 0.69, 0.22, 1.0, true));
-                list.Add(Make("stop", WidgetKind.Stopwatch, 0.75, 0.73, 0.22, 0.22, 0.9, true));
+                list.Add(Make(pfx + "clock", WidgetKind.Clock, page, 0.03, 0.05, 0.36, 0.36, 0.9, true));
+                list.Add(Make(pfx + "music", WidgetKind.Music, page, 0.41, 0.05, 0.32, 0.52, 0.95, true));
+                list.Add(Make(pfx + "cal", WidgetKind.Calendar, page, 0.75, 0.05, 0.22, 0.42, 0.9, true));
+                list.Add(Make(pfx + "weather", WidgetKind.Weather, page, 0.03, 0.44, 0.18, 0.26, 0.9, true));
+                list.Add(Make(pfx + "pomo", WidgetKind.Pomodoro, page, 0.225, 0.44, 0.165, 0.26, 0.85, true));
+                list.Add(Make(pfx + "stats", WidgetKind.SystemStats, page, 0.75, 0.50, 0.22, 0.20, 0.9, true));
+                list.Add(Make(pfx + "vis", WidgetKind.Visualizer, page, 0.03, 0.73, 0.69, 0.22, 1.0, true));
+                list.Add(Make(pfx + "stop", WidgetKind.Stopwatch, page, 0.75, 0.73, 0.22, 0.22, 0.9, true));
                 return list;
             }
 
             // Default: Vesper Dual
-            list.Add(Make("clock", WidgetKind.Clock, 0.04, 0.08, 0.44, 0.54, 1.05, true));
-            list.Add(Make("music", WidgetKind.Music, 0.50, 0.08, 0.46, 0.54, 1.0, true));
-            list.Add(Make("weather", WidgetKind.Weather, 0.04, 0.65, 0.22, 0.27, 0.95, true));
-            list.Add(Make("cal", WidgetKind.Calendar, 0.28, 0.65, 0.20, 0.27, 0.88, true));
-            list.Add(Make("vis", WidgetKind.Visualizer, 0.50, 0.65, 0.29, 0.27, 0.95, true));
-            list.Add(Make("pomo", WidgetKind.Pomodoro, 0.81, 0.65, 0.15, 0.27, 0.85, true));
+            list.Add(Make(pfx + "clock", WidgetKind.Clock, page, 0.04, 0.08, 0.44, 0.54, 1.05, true));
+            list.Add(Make(pfx + "music", WidgetKind.Music, page, 0.50, 0.08, 0.46, 0.54, 1.0, true));
+            list.Add(Make(pfx + "weather", WidgetKind.Weather, page, 0.04, 0.65, 0.22, 0.27, 0.95, true));
+            list.Add(Make(pfx + "cal", WidgetKind.Calendar, page, 0.28, 0.65, 0.20, 0.27, 0.88, true));
+            list.Add(Make(pfx + "vis", WidgetKind.Visualizer, page, 0.50, 0.65, 0.29, 0.27, 0.95, true));
+            list.Add(Make(pfx + "pomo", WidgetKind.Pomodoro, page, 0.81, 0.65, 0.15, 0.27, 0.85, true));
             return list;
         }
 
-        private static WidgetLayoutItem Make(string id, WidgetKind kind, double x, double y, double w, double h, double fontScale, bool showCard)
+        private static WidgetLayoutItem Make(string id, WidgetKind kind, int page, double x, double y, double w, double h, double fontScale, bool showCard)
         {
             return new WidgetLayoutItem
             {
                 Id = id,
                 Kind = kind.ToString(),
+                Page = page,
                 Enabled = true,
                 X = x,
                 Y = y,
@@ -420,6 +539,14 @@ namespace Vesper.Models
                         if (string.IsNullOrEmpty(loaded.FontFamilyName)) loaded.FontFamilyName = "Segoe UI";
                         if (string.IsNullOrEmpty(loaded.BackgroundStyleName)) loaded.BackgroundStyleName = "SoftVignette";
                         if (string.IsNullOrEmpty(loaded.CustomAccentHex)) loaded.CustomAccentHex = "#C49B63";
+                        if (loaded.Pet == null) loaded.Pet = new PetState();
+                        if (!loaded.Pet.BowlLevelsInitialized)
+                        {
+                            loaded.Pet.FoodBowlLevel = 82;
+                            loaded.Pet.WaterBowlLevel = 84;
+                            loaded.Pet.BowlLevelsInitialized = true;
+                        }
+                        loaded.EnsurePages();
                         return loaded;
                     }
                 }

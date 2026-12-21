@@ -1,4 +1,4 @@
-Vesper for Windows - v1.0.0 (x64)
+Vesper for Windows - v1.1.0 (x64)
 ===================================
 
 Minimal, low-glare StandBy Mode desk display & Windows screensaver
@@ -27,6 +27,7 @@ SHORTCUTS INSIDE VESPER
   T                     Cycle color themes
   S                     Open Settings
   Space                 Play / Pause media
+  Left / Right or 1-9   Switch pages (when you add extra pages)
 
 NOTES
 -----

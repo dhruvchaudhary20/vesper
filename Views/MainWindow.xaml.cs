@@ -37,6 +37,7 @@ namespace Vesper.Views
         private bool _initialMouseCaptured;
         private int _shiftTick;
         private string _lastEffectiveThemeId = "";
+        private int _lastRenderedPage = -1;
         private SettingsWindow _openSettings;
 
         // Drag / Resize state
@@ -49,6 +50,7 @@ namespace Vesper.Views
         {
             InitializeComponent();
             _settings = settings ?? new AppSettings();
+            _settings.EnsurePages();
             _isScreensaver = isScreensaver;
             _theme = _settings.GetEffectiveTheme();
             _lastEffectiveThemeId = _theme.Id;
@@ -250,6 +252,9 @@ namespace Vesper.Views
             Color hudBg = Color.FromArgb(215, _theme.Surface.R, _theme.Surface.G, _theme.Surface.B);
             HudBar.Background = new SolidColorBrush(hudBg);
             HudBar.BorderBrush = _theme.BorderBrush;
+            HudPagesSep.Background = _theme.BorderBrush;
+            PageDotsBar.Background = new SolidColorBrush(Color.FromArgb(190, _theme.Surface.R, _theme.Surface.G, _theme.Surface.B));
+            PageDotsBar.BorderBrush = _theme.BorderBrush;
 
             BtnEdit.Background = _editMode ? _theme.AccentDimBrush : Brushes.Transparent;
             BtnEditLabel.Foreground = _editMode ? _theme.AccentBrush : _theme.TextPrimaryBrush;
@@ -276,6 +281,7 @@ namespace Vesper.Views
             ToastBadge.Background = new SolidColorBrush(Color.FromArgb(220, _theme.Surface.R, _theme.Surface.G, _theme.Surface.B));
             ToastBadge.BorderBrush = _theme.BorderBrush;
             ToastText.Foreground = _theme.TextPrimaryBrush;
+            EmptyPageHint.Foreground = _theme.TextMutedBrush;
 
             for (int i = 0; i < _hosts.Count; i++)
                 ApplyHostStyle(_hosts[i]);
@@ -285,7 +291,116 @@ namespace Vesper.Views
 
             DrawBackgroundLayer();
             DrawEditGrid();
+            BuildPageIndicators();
             BuildEditDock();
+        }
+
+        private void BuildPageIndicators()
+        {
+            _settings.EnsurePages();
+            HudPagesPanel.Children.Clear();
+            PageDotsPanel.Children.Clear();
+
+            for (int p = 0; p < _settings.PageCount; p++)
+            {
+                bool active = (p == _settings.ActivePage);
+                int captured = p;
+
+                // Top-right toolbar compact pill
+                Border pill = new Border
+                {
+                    CornerRadius = new CornerRadius(11),
+                    Padding = new Thickness(9, 4, 9, 4),
+                    Margin = new Thickness(0, 0, p < _settings.PageCount - 1 ? 3 : 0, 0),
+                    Cursor = Cursors.Hand,
+                    Tag = "interactive",
+                    Background = active ? _theme.AccentDimBrush : Brushes.Transparent,
+                    BorderBrush = active ? new SolidColorBrush(Color.FromArgb(120, _theme.Accent.R, _theme.Accent.G, _theme.Accent.B)) : Brushes.Transparent,
+                    BorderThickness = new Thickness(1)
+                };
+                pill.Child = new TextBlock
+                {
+                    Text = (p + 1).ToString(),
+                    FontSize = 11,
+                    FontFamily = new FontFamily("Segoe UI"),
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = active ? _theme.AccentBrush : _theme.TextMutedBrush,
+                    ToolTip = _settings.GetPageName(p)
+                };
+                WirePill(pill, delegate { SwitchToPage(captured); });
+                HudPagesPanel.Children.Add(pill);
+
+                // Bottom-center subtle pill dot
+                Border dot = new Border
+                {
+                    Width = active ? 22 : 8,
+                    Height = 8,
+                    CornerRadius = new CornerRadius(4),
+                    Margin = new Thickness(3, 0, 3, 0),
+                    Cursor = Cursors.Hand,
+                    Tag = "interactive",
+                    ToolTip = _settings.GetPageName(p),
+                    Background = active ? _theme.AccentBrush : new SolidColorBrush(Color.FromArgb(80, _theme.TextMuted.R, _theme.TextMuted.G, _theme.TextMuted.B))
+                };
+                WirePill(dot, delegate { SwitchToPage(captured); });
+                PageDotsPanel.Children.Add(dot);
+            }
+
+            // Tiny '+' button in HudPagesPanel for fast page creation
+            Border addBtn = new Border
+            {
+                CornerRadius = new CornerRadius(11),
+                Padding = new Thickness(7, 4, 7, 4),
+                Margin = new Thickness(3, 0, 0, 0),
+                Cursor = Cursors.Hand,
+                Tag = "interactive",
+                Background = Brushes.Transparent,
+                ToolTip = "Add new page"
+            };
+            addBtn.Child = new TextBlock
+            {
+                Text = "+",
+                FontSize = 12,
+                FontFamily = new FontFamily("Segoe UI"),
+                FontWeight = FontWeights.SemiBold,
+                Foreground = _theme.TextMutedBrush
+            };
+            WirePill(addBtn, delegate
+            {
+                int np = _settings.AddPage();
+                SettingsStore.Save(_settings);
+                SwitchToPage(np);
+                ShowToast("Added " + _settings.GetPageName(np) + " · Press E to add widgets", 2000);
+            });
+            HudPagesPanel.Children.Add(addBtn);
+        }
+
+        private void SwitchToPage(int targetPage)
+        {
+            _settings.EnsurePages();
+            int clamped = Math.Max(0, Math.Min(_settings.PageCount - 1, targetPage));
+            if (clamped == _settings.ActivePage && _lastRenderedPage == clamped) return;
+
+            int dir = (clamped >= _settings.ActivePage) ? 1 : -1;
+            _settings.ActivePage = clamped;
+            SettingsStore.Save(_settings);
+
+            RebuildWidgets();
+            BuildPageIndicators();
+            BuildEditDock();
+
+            // Subtle smooth horizontal glide + fade transition
+            PageSlideTransform.BeginAnimation(TranslateTransform.XProperty, null);
+            PageSlideHost.BeginAnimation(OpacityProperty, null);
+            PageSlideTransform.X = dir * 42;
+            PageSlideHost.Opacity = 0.0;
+            PageSlideTransform.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            PageSlideHost.BeginAnimation(OpacityProperty, new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(240)));
+
+            if (_hosts.Count == 0)
+                ShowToast(_settings.GetPageName(clamped) + " (empty)  ·  Toggle widgets or pick a preset", 2000);
+            else
+                ShowToast(_settings.GetPageName(clamped) + "  (" + (clamped + 1) + "/" + _settings.PageCount + ")  ·  ← → to switch", 1500);
         }
 
         private void DrawBackgroundLayer()
@@ -354,15 +469,19 @@ namespace Vesper.Views
 
         private void RebuildWidgets()
         {
+            _settings.EnsurePages();
             WidgetStage.Children.Clear();
             _hosts.Clear();
 
+            int curPage = _settings.ActivePage;
+            _lastRenderedPage = curPage;
             for (int i = 0; i < _settings.Widgets.Count; i++)
             {
                 WidgetLayoutItem item = _settings.Widgets[i];
-                if (!item.Enabled) continue;
+                if (!item.Enabled || item.Page != curPage) continue;
                 AddHostForItem(item);
             }
+            EmptyPageHint.Visibility = (_hosts.Count == 0) ? Visibility.Visible : Visibility.Collapsed;
             LayoutAllHosts();
 
             // Seed current snapshots immediately
@@ -491,6 +610,7 @@ namespace Vesper.Views
                 case WidgetKind.Stopwatch: return new StopwatchWidget();
                 case WidgetKind.Weather: return new WeatherWidget(_weather);
                 case WidgetKind.SystemStats: return new SystemStatsWidget();
+                case WidgetKind.Pet: return new PetWidget(_audio, SaveSettingsSilently);
                 default: return new ClockWidget();
             }
         }
@@ -552,7 +672,94 @@ namespace Vesper.Views
         private void BuildEditDock()
         {
             AddWidgetRow.Children.Clear();
+            EditPagesRow.Children.Clear();
             PresetRow.Children.Clear();
+            _settings.EnsurePages();
+
+            for (int p = 0; p < _settings.PageCount; p++)
+            {
+                bool pActive = (p == _settings.ActivePage);
+                int capturedP = p;
+                Border pb = new Border
+                {
+                    CornerRadius = new CornerRadius(10),
+                    Padding = new Thickness(8, 3, 8, 3),
+                    Margin = new Thickness(0, 0, 3, 0),
+                    Cursor = Cursors.Hand,
+                    Tag = "interactive",
+                    BorderThickness = new Thickness(1),
+                    Background = pActive ? _theme.AccentDimBrush : Brushes.Transparent,
+                    BorderBrush = pActive ? _theme.AccentBrush : _theme.BorderBrush
+                };
+                pb.Child = new TextBlock
+                {
+                    Text = "P" + (p + 1),
+                    FontSize = 9.5,
+                    FontFamily = new FontFamily("Segoe UI Semibold"),
+                    Foreground = pActive ? _theme.AccentBrush : _theme.TextMutedBrush
+                };
+                WirePill(pb, delegate { SwitchToPage(capturedP); });
+                EditPagesRow.Children.Add(pb);
+            }
+            Border addPageBtn = new Border
+            {
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(7, 3, 7, 3),
+                Margin = new Thickness(0, 0, _settings.PageCount > 1 ? 3 : 0, 0),
+                Cursor = Cursors.Hand,
+                Tag = "interactive",
+                BorderThickness = new Thickness(1),
+                Background = Brushes.Transparent,
+                BorderBrush = _theme.BorderBrush,
+                ToolTip = "Add a new page"
+            };
+            addPageBtn.Child = new TextBlock
+            {
+                Text = "+ Page",
+                FontSize = 9.5,
+                FontFamily = new FontFamily("Segoe UI Semibold"),
+                Foreground = _theme.TextMutedBrush
+            };
+            WirePill(addPageBtn, delegate
+            {
+                int np = _settings.AddPage();
+                SettingsStore.Save(_settings);
+                SwitchToPage(np);
+            });
+            EditPagesRow.Children.Add(addPageBtn);
+
+            if (_settings.PageCount > 1)
+            {
+                Border remPageBtn = new Border
+                {
+                    CornerRadius = new CornerRadius(10),
+                    Padding = new Thickness(6, 3, 6, 3),
+                    Cursor = Cursors.Hand,
+                    Tag = "interactive",
+                    BorderThickness = new Thickness(1),
+                    Background = Brushes.Transparent,
+                    BorderBrush = _theme.BorderBrush,
+                    ToolTip = "Remove current page"
+                };
+                remPageBtn.Child = new TextBlock
+                {
+                    Text = "−",
+                    FontSize = 9.5,
+                    FontFamily = new FontFamily("Segoe UI Semibold"),
+                    Foreground = _theme.TextMutedBrush
+                };
+                WirePill(remPageBtn, delegate
+                {
+                    if (_settings.RemovePage(_settings.ActivePage))
+                    {
+                        _lastRenderedPage = -1;
+                        SaveAndRebuild();
+                        BuildPageIndicators();
+                        ShowToast("Removed page · now on " + _settings.GetPageName(_settings.ActivePage), 1600);
+                    }
+                });
+                EditPagesRow.Children.Add(remPageBtn);
+            }
 
             WidgetKind[] allKinds = (WidgetKind[])Enum.GetValues(typeof(WidgetKind));
             for (int i = 0; i < allKinds.Length; i++)
@@ -617,8 +824,7 @@ namespace Vesper.Views
                 pBtn.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
                 {
                     e.Handled = true;
-                    _settings.ActivePreset = capturedName;
-                    _settings.Widgets = AppSettings.CreatePreset(capturedName);
+                    _settings.SetPresetForPage(_settings.ActivePage, capturedName);
                     SaveAndRebuild();
                 };
                 PresetRow.Children.Add(pBtn);
@@ -627,18 +833,20 @@ namespace Vesper.Views
 
         private bool IsKindEnabled(WidgetKind kind)
         {
+            int curPage = _settings.ActivePage;
             for (int i = 0; i < _settings.Widgets.Count; i++)
-                if (_settings.Widgets[i].GetKind() == kind && _settings.Widgets[i].Enabled)
+                if (_settings.Widgets[i].Page == curPage && _settings.Widgets[i].GetKind() == kind && _settings.Widgets[i].Enabled)
                     return true;
             return false;
         }
 
         private void ToggleWidgetKind(WidgetKind kind)
         {
+            int curPage = _settings.ActivePage;
             WidgetLayoutItem existing = null;
             for (int i = 0; i < _settings.Widgets.Count; i++)
             {
-                if (_settings.Widgets[i].GetKind() == kind)
+                if (_settings.Widgets[i].Page == curPage && _settings.Widgets[i].GetKind() == kind)
                 {
                     existing = _settings.Widgets[i];
                     break;
@@ -654,11 +862,12 @@ namespace Vesper.Views
                 WidgetLayoutItem added = new WidgetLayoutItem
                 {
                     Kind = kind.ToString(),
+                    Page = curPage,
                     Enabled = true,
-                    X = 0.30,
-                    Y = 0.30,
-                    W = 0.28,
-                    H = 0.28,
+                    X = (kind == WidgetKind.Pet) ? 0.05 : 0.30,
+                    Y = (kind == WidgetKind.Pet) ? 0.25 : 0.30,
+                    W = (kind == WidgetKind.Pet) ? 0.58 : 0.28,
+                    H = (kind == WidgetKind.Pet) ? 0.45 : 0.28,
                     FontScale = 1.0,
                     ShowCard = true
                 };
@@ -765,6 +974,7 @@ namespace Vesper.Views
                 SetupSecondaryMonitors();
                 ApplyThemeVisuals();
                 RebuildWidgets();
+                BuildPageIndicators();
                 LayoutAllHosts();
             });
             _openSettings.Owner = this;
@@ -823,6 +1033,11 @@ namespace Vesper.Views
             _hudVisible = true;
             HudBar.IsHitTestVisible = true;
             HudBar.BeginAnimation(OpacityProperty, new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(180)));
+            if (!_editMode && _settings.PageCount > 1)
+            {
+                PageDotsBar.IsHitTestVisible = true;
+                PageDotsBar.BeginAnimation(OpacityProperty, new DoubleAnimation(0.95, TimeSpan.FromMilliseconds(180)));
+            }
         }
 
         private void HideHud()
@@ -831,6 +1046,8 @@ namespace Vesper.Views
             _hudVisible = false;
             HudBar.IsHitTestVisible = false;
             HudBar.BeginAnimation(OpacityProperty, new DoubleAnimation(0.0, TimeSpan.FromMilliseconds(320)));
+            PageDotsBar.IsHitTestVisible = false;
+            PageDotsBar.BeginAnimation(OpacityProperty, new DoubleAnimation(0.0, TimeSpan.FromMilliseconds(320)));
         }
 
         private void ShowToast(string text, int durationMs)
@@ -919,6 +1136,26 @@ namespace Vesper.Views
             {
                 _media.TogglePlayPause();
                 e.Handled = true;
+            }
+            else if ((e.Key == Key.Right || e.Key == Key.PageDown) && !(Keyboard.FocusedElement is TextBox))
+            {
+                SwitchToPage((_settings.ActivePage + 1) % Math.Max(1, _settings.PageCount));
+                e.Handled = true;
+            }
+            else if ((e.Key == Key.Left || e.Key == Key.PageUp) && !(Keyboard.FocusedElement is TextBox))
+            {
+                int cnt = Math.Max(1, _settings.PageCount);
+                SwitchToPage((_settings.ActivePage - 1 + cnt) % cnt);
+                e.Handled = true;
+            }
+            else if (e.Key >= Key.D1 && e.Key <= Key.D9 && !(Keyboard.FocusedElement is TextBox))
+            {
+                int target = (int)(e.Key - Key.D1);
+                if (target < _settings.PageCount)
+                {
+                    SwitchToPage(target);
+                    e.Handled = true;
+                }
             }
         }
 

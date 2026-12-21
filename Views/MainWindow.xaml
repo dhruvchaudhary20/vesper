@@ -19,12 +19,26 @@
         <!-- Subtle dotted snap grid shown only while customizing -->
         <Canvas x:Name="EditGridCanvas" Visibility="Collapsed" IsHitTestVisible="False"/>
 
-        <!-- Main widget stage with OLED pixel drift transform -->
-        <Canvas x:Name="WidgetStage" Background="Transparent">
-            <Canvas.RenderTransform>
-                <TranslateTransform x:Name="ShiftTransform" X="0" Y="0"/>
-            </Canvas.RenderTransform>
-        </Canvas>
+        <!-- Main widget stage with OLED pixel drift + page slide transform -->
+        <Grid x:Name="PageSlideHost" Background="Transparent">
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="PageSlideTransform" X="0" Y="0"/>
+            </Grid.RenderTransform>
+            <Canvas x:Name="WidgetStage" Background="Transparent">
+                <Canvas.RenderTransform>
+                    <TranslateTransform x:Name="ShiftTransform" X="0" Y="0"/>
+                </Canvas.RenderTransform>
+            </Canvas>
+            <TextBlock x:Name="EmptyPageHint"
+                       Text="Empty page  ·  Press E or click Customize to add widgets or pick a preset"
+                       FontSize="13"
+                       FontFamily="Segoe UI"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       Opacity="0.55"
+                       Visibility="Collapsed"
+                       IsHitTestVisible="False"/>
+        </Grid>
 
         <!-- Dimming overlay (softens glare at night) -->
         <Rectangle x:Name="DimScrim" Fill="Black" Opacity="0" IsHitTestVisible="False"/>
@@ -40,6 +54,8 @@
                 Opacity="0"
                 IsHitTestVisible="False">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel x:Name="HudPagesPanel" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <Border x:Name="HudPagesSep" Width="1" Height="16" Margin="0,0,6,0" Opacity="0.35"/>
                 <Border x:Name="BtnEdit" CornerRadius="13" Padding="12,5" Cursor="Hand" Margin="0,0,4,0" Tag="interactive">
                     <TextBlock x:Name="BtnEditLabel" Text="Customize" FontSize="11.5" FontFamily="Segoe UI Semibold"/>
                 </Border>
@@ -68,13 +84,27 @@
             <StackPanel>
                 <StackPanel x:Name="AddWidgetRow" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,6"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <TextBlock x:Name="EditHintText" Text="Drag widgets to move  ·  Drag corner to resize  ·  Scroll over widget to scale text  ·  " FontSize="10.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <StackPanel x:Name="EditPagesRow" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <TextBlock x:Name="EditHintText" Text="Drag / resize  ·  Scroll text  ·  " FontSize="10.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
                     <StackPanel x:Name="PresetRow" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0"/>
                     <Border x:Name="BtnDoneEdit" CornerRadius="12" Padding="14,5" Cursor="Hand" Tag="interactive">
                         <TextBlock x:Name="BtnDoneEditLabel" Text="Done" FontSize="11.5" FontFamily="Segoe UI Semibold"/>
                     </Border>
                 </StackPanel>
             </StackPanel>
+        </Border>
+
+        <!-- Subtle bottom-center page indicator dots (fade in on mouse move) -->
+        <Border x:Name="PageDotsBar"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                Margin="0,0,0,18"
+                CornerRadius="14"
+                Padding="10,6"
+                BorderThickness="1"
+                Opacity="0"
+                IsHitTestVisible="False">
+            <StackPanel x:Name="PageDotsPanel" Orientation="Horizontal" VerticalAlignment="Center"/>
         </Border>
 
         <!-- Subtle transient toast (e.g. theme name switched / Esc hint on launch) -->

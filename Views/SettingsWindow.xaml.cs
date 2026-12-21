@@ -19,10 +19,14 @@ namespace Vesper.Views
         private readonly List<Border> _navButtons = new List<Border>();
         private string _activePage = "Layout";
 
+        private int _editPage;
+
         public SettingsWindow(AppSettings settings, Action<AppSettings> onApplied)
         {
             InitializeComponent();
             _settings = settings ?? new AppSettings();
+            _settings.EnsurePages();
+            _editPage = _settings.ActivePage;
             _onApplied = onApplied;
             _weatherHelper = new WeatherService(_settings);
 
@@ -31,6 +35,7 @@ namespace Vesper.Views
             _pages["Clock"] = PageClock;
             _pages["Media"] = PageMedia;
             _pages["Widgets"] = PageWidgets;
+            _pages["Pet"] = PagePet;
             _pages["Screensaver"] = PageScreensaver;
 
             ApplyDynamicPalette();
@@ -74,6 +79,7 @@ namespace Vesper.Views
                 new string[] { "Clock", "Clock" },
                 new string[] { "Media", "Music & Visualizer" },
                 new string[] { "Widgets", "Pomodoro & Weather" },
+                new string[] { "Pet", "Cozy Pet" },
                 new string[] { "Screensaver", "Screensaver" }
             };
 
@@ -206,6 +212,8 @@ namespace Vesper.Views
             ChkStatNet.IsChecked = _settings.StatsShowNet;
             ChkStatBat.IsChecked = _settings.StatsShowBattery;
 
+            PopulatePetControls();
+
             string curScr = ScreensaverHelper.GetCurrentWindowsScreensaver();
             LblCurrentScr.Text = "Current Windows screensaver: " + (string.IsNullOrEmpty(curScr) ? "(None)" : curScr);
         }
@@ -270,13 +278,40 @@ namespace Vesper.Views
 
         private void BuildPresetsAndWidgetRows()
         {
+            _settings.EnsurePages();
+            _editPage = Math.Max(0, Math.Min(_settings.PageCount - 1, _editPage));
             ThemePalette t = _settings.GetEffectiveTheme();
+
+            PageTabsPanel.Children.Clear();
+            for (int p = 0; p < _settings.PageCount; p++)
+            {
+                bool activeP = (p == _editPage);
+                int capturedP = p;
+                Button pb = new Button
+                {
+                    Content = _settings.GetPageName(p),
+                    Margin = new Thickness(0, 0, 6, 4),
+                    Style = activeP ? (Style)FindResource("AccentBtn") : (Style)FindResource("DarkBtn")
+                };
+                pb.Click += delegate
+                {
+                    _editPage = capturedP;
+                    _settings.ActivePage = capturedP;
+                    BuildPresetsAndWidgetRows();
+                };
+                PageTabsPanel.Children.Add(pb);
+            }
+            TxtPageName.Text = _settings.GetPageName(_editPage);
+            BtnRemovePage.IsEnabled = (_settings.PageCount > 1);
+            LblPresetHeader.Text = "PRESETS FOR " + _settings.GetPageName(_editPage).ToUpperInvariant();
+            LblWidgetsHeader.Text = "WIDGETS ON " + _settings.GetPageName(_editPage).ToUpperInvariant();
+
             PresetButtonsPanel.Children.Clear();
             string[] presets = AppSettings.GetPresetNames();
             for (int i = 0; i < presets.Length; i++)
             {
                 string name = presets[i];
-                bool active = (_settings.ActivePreset == name);
+                bool active = (_settings.ActivePreset == name && _editPage == _settings.ActivePage);
                 Button b = new Button
                 {
                     Content = name,
@@ -286,8 +321,7 @@ namespace Vesper.Views
                 string captured = name;
                 b.Click += delegate
                 {
-                    _settings.ActivePreset = captured;
-                    _settings.Widgets = AppSettings.CreatePreset(captured);
+                    _settings.SetPresetForPage(_editPage, captured);
                     BuildPresetsAndWidgetRows();
                 };
                 PresetButtonsPanel.Children.Add(b);
@@ -300,7 +334,7 @@ namespace Vesper.Views
             for (int i = 0; i < all.Length; i++)
             {
                 WidgetKind kind = all[i];
-                WidgetLayoutItem item = FindOrCreateItem(kind);
+                WidgetLayoutItem item = FindOrCreateItem(kind, _editPage);
 
                 Border row = new Border
                 {
@@ -367,20 +401,50 @@ namespace Vesper.Views
             return sp;
         }
 
-        private WidgetLayoutItem FindOrCreateItem(WidgetKind kind)
+        private void TxtPageName_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (!_uiReady) return;
+            _settings.EnsurePages();
+            string nm = (TxtPageName.Text ?? "").Trim();
+            if (nm.Length > 0 && _editPage >= 0 && _editPage < _settings.PageNames.Count)
+            {
+                _settings.PageNames[_editPage] = nm;
+                BuildPresetsAndWidgetRows();
+            }
+        }
+
+        private void BtnAddPage_Click(object sender, RoutedEventArgs e)
+        {
+            int idx = _settings.AddPage();
+            _editPage = idx;
+            _settings.ActivePage = idx;
+            BuildPresetsAndWidgetRows();
+        }
+
+        private void BtnRemovePage_Click(object sender, RoutedEventArgs e)
+        {
+            if (_settings.RemovePage(_editPage))
+            {
+                _editPage = _settings.ActivePage;
+                BuildPresetsAndWidgetRows();
+            }
+        }
+
+        private WidgetLayoutItem FindOrCreateItem(WidgetKind kind, int page)
         {
             for (int i = 0; i < _settings.Widgets.Count; i++)
-                if (_settings.Widgets[i].GetKind() == kind)
+                if (_settings.Widgets[i].Page == page && _settings.Widgets[i].GetKind() == kind)
                     return _settings.Widgets[i];
 
             WidgetLayoutItem created = new WidgetLayoutItem
             {
                 Kind = kind.ToString(),
+                Page = page,
                 Enabled = false,
-                X = 0.25,
-                Y = 0.25,
-                W = 0.30,
-                H = 0.30,
+                X = (kind == WidgetKind.Pet) ? 0.04 : 0.25,
+                Y = (kind == WidgetKind.Pet) ? 0.25 : 0.25,
+                W = (kind == WidgetKind.Pet) ? 0.58 : 0.30,
+                H = (kind == WidgetKind.Pet) ? 0.45 : 0.30,
                 FontScale = 1.0,
                 ShowCard = true
             };
@@ -529,6 +593,19 @@ namespace Vesper.Views
             _settings.StatsShowNet = ChkStatNet.IsChecked == true;
             _settings.StatsShowBattery = ChkStatBat.IsChecked == true;
 
+            if (_settings.Pet == null) _settings.Pet = new PetState();
+            string petName = (TxtPetName.Text ?? "").Trim();
+            if (petName.Length > 0) _settings.Pet.Name = petName;
+            if (CmbPetSpecies.SelectedItem is ComboBoxItem)
+                _settings.Pet.SpeciesName = ((ComboBoxItem)CmbPetSpecies.SelectedItem).Tag.ToString();
+            else if (CmbPetSpecies.SelectedItem != null)
+                _settings.Pet.SpeciesName = CmbPetSpecies.SelectedItem.ToString();
+            _settings.PetAutoCare = ChkPetAutoCare.IsChecked == true;
+            _settings.PetSyncWeather = ChkPetSyncWeather.IsChecked == true;
+            _settings.PetReactToMusic = ChkPetReactMusic.IsChecked == true;
+            _settings.PetShowControlsAlways = ChkPetControlsAlways.IsChecked == true;
+            _settings.PetShowStatsMini = ChkPetStatsMini.IsChecked == true;
+
             SettingsStore.Save(_settings);
         }
 
@@ -672,6 +749,206 @@ namespace Vesper.Views
             TxtCityLabel.Text = "";
             LblSelectedCity.Text = "Current: Auto-detect (GPS / Wi-Fi, fallback IP)";
             CityResultsPanel.Children.Clear();
+        }
+
+        private void PopulatePetControls()
+        {
+            if (_settings.Pet == null) _settings.Pet = new PetState();
+            PetState st = _settings.Pet;
+
+            TxtPetName.Text = st.Name ?? "Mochi";
+            PetSpecies currentSp = st.GetSpecies();
+            CmbPetSpecies.Items.Clear();
+            ComboBoxItem selectedItem = null;
+            PetSpecies[] allSpecies = (PetSpecies[])Enum.GetValues(typeof(PetSpecies));
+            for (int i = 0; i < allSpecies.Length; i++)
+            {
+                ComboBoxItem item = new ComboBoxItem
+                {
+                    Content = PetState.FormatSpeciesName(allSpecies[i]),
+                    Tag = allSpecies[i].ToString()
+                };
+                CmbPetSpecies.Items.Add(item);
+                if (allSpecies[i] == currentSp) selectedItem = item;
+            }
+            CmbPetSpecies.SelectedItem = selectedItem;
+
+            ChkPetAutoCare.IsChecked = _settings.PetAutoCare;
+            ChkPetSyncWeather.IsChecked = _settings.PetSyncWeather;
+            ChkPetReactMusic.IsChecked = _settings.PetReactToMusic;
+            ChkPetControlsAlways.IsChecked = _settings.PetShowControlsAlways;
+            ChkPetStatsMini.IsChecked = _settings.PetShowStatsMini;
+
+            BuildPetCoatSwatches();
+            RefreshPetStatusCard();
+        }
+
+        private void BuildPetCoatSwatches()
+        {
+            PetCoatSwatchesPanel.Children.Clear();
+            ThemePalette t = _settings.GetEffectiveTheme();
+            if (_settings.Pet == null) _settings.Pet = new PetState();
+            PetCoat current = _settings.Pet.GetCoat();
+
+            PetCoat[] coats = (PetCoat[])Enum.GetValues(typeof(PetCoat));
+            for (int i = 0; i < coats.Length; i++)
+            {
+                PetCoat coat = coats[i];
+                bool selected = (coat == current);
+                PetState temp = new PetState { CoatName = coat.ToString() };
+                Color c = temp.ResolveCoatColor(t);
+
+                Border chip = new Border
+                {
+                    CornerRadius = new CornerRadius(12),
+                    Padding = new Thickness(9, 5, 11, 5),
+                    Margin = new Thickness(0, 0, 8, 6),
+                    Cursor = Cursors.Hand,
+                    BorderThickness = new Thickness(selected ? 1.6 : 1),
+                    Background = selected ? t.AccentDimBrush : t.SurfaceHoverBrush,
+                    BorderBrush = selected ? t.AccentBrush : t.BorderBrush
+                };
+                StackPanel sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                sp.Children.Add(new Border
+                {
+                    Width = 12,
+                    Height = 12,
+                    CornerRadius = new CornerRadius(6),
+                    Background = new SolidColorBrush(c),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(80, 255, 255, 255)),
+                    BorderThickness = new Thickness(1),
+                    Margin = new Thickness(0, 0, 7, 0)
+                });
+                sp.Children.Add(new TextBlock
+                {
+                    Text = PetState.FormatCoatName(coat),
+                    FontSize = 11,
+                    FontFamily = new FontFamily("Segoe UI Semibold"),
+                    Foreground = selected ? t.AccentBrush : t.TextPrimaryBrush
+                });
+                chip.Child = sp;
+
+                PetCoat captured = coat;
+                chip.MouseLeftButtonUp += delegate
+                {
+                    _settings.Pet.CoatName = captured.ToString();
+                    BuildPetCoatSwatches();
+                };
+                PetCoatSwatchesPanel.Children.Add(chip);
+            }
+        }
+
+        private void RefreshPetStatusCard()
+        {
+            if (_settings.Pet == null) _settings.Pet = new PetState();
+            PetState st = _settings.Pet;
+            ThemePalette t = _settings.GetEffectiveTheme();
+
+            LblPetSummary.Text = (string.IsNullOrWhiteSpace(st.Name) ? "Mochi" : st.Name)
+                + "  ·  " + PetState.FormatSpeciesName(st.GetSpecies())
+                + "  ·  Day " + st.GetDaysTogether();
+            LblPetStatsMeta.Text = st.TotalFeeds + " refills  ·  " + st.TotalPlays + " plays  ·  " + st.TotalPets + " cuddles  ·  Bowls: " + Math.Round(st.FoodBowlLevel) + "% food / " + Math.Round(st.WaterBowlLevel) + "% water";
+
+            PetStatusBarsPanel.Children.Clear();
+            AddPetStatusRow("Hunger", st.Hunger, t);
+            AddPetStatusRow("Thirst", st.Thirst, t);
+            AddPetStatusRow("Happiness", st.Happiness, t);
+            AddPetStatusRow("Energy", st.Energy, t);
+            AddPetStatusRow("Sunlight", st.Sunlight, t);
+            AddPetStatusRow("Food Bowl", st.FoodBowlLevel, t);
+            AddPetStatusRow("Water Bowl", st.WaterBowlLevel, t);
+            AddPetStatusRow("Window Plant", st.PlantGrowth, t);
+        }
+
+        private void AddPetStatusRow(string label, double value, ThemePalette t)
+        {
+            double frac = Math.Max(0.02, Math.Min(1.0, value / 100.0));
+            Grid row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(105) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
+
+            TextBlock lbl = new TextBlock { Text = label, FontSize = 11.5, Foreground = t.TextMutedBrush, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(lbl, 0);
+            row.Children.Add(lbl);
+
+            Grid bar = new Grid { Height = 6, VerticalAlignment = VerticalAlignment.Center };
+            bar.Children.Add(new Border { CornerRadius = new CornerRadius(3), Background = t.SurfaceHoverBrush });
+            bar.Children.Add(new Border
+            {
+                CornerRadius = new CornerRadius(3),
+                Background = t.AccentBrush,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                RenderTransformOrigin = new Point(0, 0.5),
+                RenderTransform = new ScaleTransform(frac, 1.0)
+            });
+            Grid.SetColumn(bar, 1);
+            row.Children.Add(bar);
+
+            TextBlock pct = new TextBlock { Text = Math.Round(value) + "%", FontSize = 10.5, FontFamily = new FontFamily("Consolas"), Foreground = t.TextPrimaryBrush, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(pct, 2);
+            row.Children.Add(pct);
+
+            PetStatusBarsPanel.Children.Add(row);
+        }
+
+        private void BtnPetStudioPreset_Click(object sender, RoutedEventArgs e)
+        {
+            _settings.SetPresetForPage(_settings.ActivePage, "Cozy Studio");
+            ApplyFormToSettings();
+            BuildPresetsAndWidgetRows();
+            if (_onApplied != null) _onApplied(_settings);
+        }
+
+        private void BtnPetPreset_Click(object sender, RoutedEventArgs e)
+        {
+            _settings.SetPresetForPage(_settings.ActivePage, "Cozy Room");
+            ApplyFormToSettings();
+            BuildPresetsAndWidgetRows();
+            if (_onApplied != null) _onApplied(_settings);
+        }
+
+        private void BtnPetFeed_Click(object sender, RoutedEventArgs e)
+        {
+            if (_settings.Pet == null) _settings.Pet = new PetState();
+            _settings.Pet.FoodBowlLevel = 100;
+            _settings.Pet.BowlLevelsInitialized = true;
+            _settings.Pet.TotalFeeds++;
+            _settings.Pet.LastUpdatedUtc = DateTime.UtcNow.ToString("o");
+            SettingsStore.Save(_settings);
+            RefreshPetStatusCard();
+        }
+
+        private void BtnPetWater_Click(object sender, RoutedEventArgs e)
+        {
+            if (_settings.Pet == null) _settings.Pet = new PetState();
+            _settings.Pet.WaterBowlLevel = 100;
+            _settings.Pet.BowlLevelsInitialized = true;
+            _settings.Pet.LastUpdatedUtc = DateTime.UtcNow.ToString("o");
+            SettingsStore.Save(_settings);
+            RefreshPetStatusCard();
+        }
+
+        private void BtnPetCurtain_Click(object sender, RoutedEventArgs e)
+        {
+            if (_settings.Pet == null) _settings.Pet = new PetState();
+            _settings.Pet.CurtainOpen = !_settings.Pet.CurtainOpen;
+            SettingsStore.Save(_settings);
+            RefreshPetStatusCard();
+        }
+
+        private void BtnPetReset_Click(object sender, RoutedEventArgs e)
+        {
+            if (_settings.Pet == null) _settings.Pet = new PetState();
+            PetSpecies sp = _settings.Pet.GetSpecies();
+            if (CmbPetSpecies.SelectedItem is ComboBoxItem)
+                Enum.TryParse<PetSpecies>(((ComboBoxItem)CmbPetSpecies.SelectedItem).Tag.ToString(), true, out sp);
+            else if (CmbPetSpecies.SelectedItem != null)
+                Enum.TryParse<PetSpecies>(CmbPetSpecies.SelectedItem.ToString(), true, out sp);
+            string name = (TxtPetName.Text ?? "").Trim();
+            _settings.Pet.ResetDefaults(name, sp, _settings.Pet.GetCoat());
+            SettingsStore.Save(_settings);
+            RefreshPetStatusCard();
         }
 
         private void BtnInstallScr_Click(object sender, RoutedEventArgs e)

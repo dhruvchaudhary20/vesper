@@ -54,6 +54,43 @@ namespace Vesper.Services
             _thread = null;
         }
 
+        public float CurrentLevel { get { return _level; } }
+
+        public void SampleLevelAndBass(out float overallLevel, out float bassLevel)
+        {
+            int sr;
+            int rp;
+            float sumSq = 0f;
+            float bassSq = 0f;
+            int bassCount = 0;
+            lock (_lock)
+            {
+                sr = _sampleRate;
+                rp = _ringPos;
+                for (int i = 0; i < 256; i++)
+                {
+                    float s = _ring[(rp - 256 + i + FftSize) % FftSize];
+                    sumSq += s * s;
+                }
+            }
+            // Also include light 1-pole low-pass bass energy estimate from recent ring tail
+            float lp = 0f;
+            float alpha = Math.Min(0.45f, 180.0f / Math.Max(8000, sr) * 6.28f);
+            lock (_lock)
+            {
+                for (int i = 0; i < 256; i++)
+                {
+                    float s = _ring[(rp - 256 + i + FftSize) % FftSize];
+                    lp += alpha * (s - lp);
+                    bassSq += lp * lp;
+                    bassCount++;
+                }
+            }
+            overallLevel = (float)Math.Min(1.0, Math.Sqrt(sumSq / 256.0) * 6.0);
+            bassLevel = bassCount > 0 ? (float)Math.Min(1.0, Math.Sqrt(bassSq / bassCount) * 11.0) : 0f;
+            if (overallLevel < _level * 0.85f) overallLevel = _level * 0.85f;
+        }
+
         public void SampleBands(float[] dest, float[] peaksDest, double sensitivity, double smoothing, bool autoGain, bool idleBreathe, out float overallLevel)
         {
             int count = dest.Length;

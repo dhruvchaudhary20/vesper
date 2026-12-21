@@ -386,18 +386,31 @@
                 <!-- 1. LAYOUT & WIDGETS -->
                 <StackPanel x:Name="PageLayout">
                     <TextBlock Text="Layout &amp; Widgets" Style="{StaticResource SectionTitle}"/>
-                    <TextBlock Text="Choose a curated preset or customize each widget individually. Press E inside Vesper to drag, resize, and scale visually." Style="{StaticResource SectionSub}"/>
+                    <TextBlock Text="Start with one clean page, and add extra pages anytime when you want more room. Apply presets per page, or press E inside Vesper to drag &amp; resize." Style="{StaticResource SectionSub}"/>
 
                     <Border Style="{StaticResource CardGroup}">
                         <StackPanel>
-                            <TextBlock Text="PRESETS" Style="{StaticResource GroupTag}"/>
+                            <TextBlock Text="PAGES" Style="{StaticResource GroupTag}"/>
+                            <WrapPanel x:Name="PageTabsPanel" Margin="0,0,0,10"/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Page Name" Style="{StaticResource RowLabel}" Foreground="{DynamicResource ThemeMuted}" Margin="0,0,8,0"/>
+                                <TextBox x:Name="TxtPageName" Width="180" Margin="0,0,10,0" LostFocus="TxtPageName_LostFocus"/>
+                                <Button Content="+ Add Page" Style="{StaticResource DarkBtn}" Margin="0,0,6,0" Click="BtnAddPage_Click"/>
+                                <Button x:Name="BtnRemovePage" Content="Remove Page" Style="{StaticResource DarkBtn}" Click="BtnRemovePage_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardGroup}">
+                        <StackPanel>
+                            <TextBlock x:Name="LblPresetHeader" Text="PRESETS FOR PAGE 1" Style="{StaticResource GroupTag}"/>
                             <WrapPanel x:Name="PresetButtonsPanel"/>
                         </StackPanel>
                     </Border>
 
                     <Border Style="{StaticResource CardGroup}">
                         <StackPanel>
-                            <TextBlock Text="WIDGETS ON SCREEN" Style="{StaticResource GroupTag}"/>
+                            <TextBlock x:Name="LblWidgetsHeader" Text="WIDGETS ON PAGE 1" Style="{StaticResource GroupTag}"/>
                             <StackPanel x:Name="WidgetRowsPanel"/>
                         </StackPanel>
                     </Border>
@@ -657,7 +670,60 @@
                     </Border>
                 </StackPanel>
 
-                <!-- 6. SCREENSAVER -->
+                <!-- 6. COZY PET ROOM -->
+                <StackPanel x:Name="PagePet" Visibility="Collapsed">
+                    <TextBlock Text="Cozy Pet Room" Style="{StaticResource SectionTitle}"/>
+                    <TextBlock Text="Care for a calm companion living in its own room with a pull-cord window, live weather outside, sunlight, lamp, and dedicated furniture." Style="{StaticResource SectionSub}"/>
+
+                    <Border Style="{StaticResource CardGroup}">
+                        <StackPanel>
+                            <TextBlock Text="LIVE PET STATUS" Style="{StaticResource GroupTag}"/>
+                            <TextBlock x:Name="LblPetSummary" Text="Mochi · Cat · Day 1" FontSize="14" FontFamily="Segoe UI Semibold" Foreground="{DynamicResource ThemeText}" Margin="0,0,0,2"/>
+                            <TextBlock x:Name="LblPetStatsMeta" Text="0 feeds · 0 plays · 0 cuddles" FontSize="11" Foreground="{DynamicResource ThemeMuted}" Margin="0,0,0,12"/>
+                            <StackPanel x:Name="PetStatusBarsPanel" Margin="0,0,0,12"/>
+                            <WrapPanel>
+                                <Button Content="Open Cozy Studio" Style="{StaticResource AccentBtn}" Margin="0,0,8,6" Click="BtnPetStudioPreset_Click"/>
+                                <Button Content="Cozy Room" Style="{StaticResource DarkBtn}" Margin="0,0,8,6" Click="BtnPetPreset_Click"/>
+                                <Button Content="Fill Food Bowl" Style="{StaticResource DarkBtn}" Margin="0,0,8,6" Click="BtnPetFeed_Click"/>
+                                <Button Content="Fill Water Bowl" Style="{StaticResource DarkBtn}" Margin="0,0,8,6" Click="BtnPetWater_Click"/>
+                                <Button Content="Toggle Curtain" Style="{StaticResource DarkBtn}" Margin="0,0,8,6" Click="BtnPetCurtain_Click"/>
+                                <Button Content="Adopt / Reset" Style="{StaticResource DarkBtn}" Margin="0,0,0,6" Click="BtnPetReset_Click"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardGroup}">
+                        <StackPanel>
+                            <TextBlock Text="COMPANION &amp; APPEARANCE" Style="{StaticResource GroupTag}"/>
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="165"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Pet Name" Style="{StaticResource RowLabel}"/>
+                                <TextBox x:Name="TxtPetName" Grid.Column="1" Width="220" HorizontalAlignment="Left"/>
+                            </Grid>
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="165"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Species &amp; Furniture" Style="{StaticResource RowLabel}"/>
+                                <ComboBox x:Name="CmbPetSpecies" Grid.Column="1" Width="220" HorizontalAlignment="Left"/>
+                            </Grid>
+                            <TextBlock Text="Coat / Color (calm, low-glare)" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" Margin="0,0,0,8"/>
+                            <WrapPanel x:Name="PetCoatSwatchesPanel" Margin="0,0,0,4"/>
+                            <TextBlock Text="Cat → layered cat tree  ·  Dog → plush cushion &amp; bone  ·  Bird → arched cage &amp; stand  ·  Chihuahua → floor cushion bed  ·  Guinea Pig → cozy hideout &amp; hay  ·  Rabbit → woven nest bed" FontSize="10.5" Foreground="{DynamicResource ThemeMuted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardGroup}">
+                        <StackPanel>
+                            <TextBlock Text="ROOM &amp; CARE OPTIONS" Style="{StaticResource GroupTag}"/>
+                            <CheckBox x:Name="ChkPetAutoCare" Content="Cozy Auto-Care (ambient mode — stays happy automatically)"/>
+                            <CheckBox x:Name="ChkPetSyncWeather" Content="Sync window sky, rain, and snow to live Weather"/>
+                            <CheckBox x:Name="ChkPetReactMusic" Content="React to music (gentle head bob &amp; floating notes)"/>
+                            <CheckBox x:Name="ChkPetControlsAlways" Content="Always show care buttons inside room (off = hover only)"/>
+                            <CheckBox x:Name="ChkPetStatsMini" Content="Show mini name &amp; stat bars in top-left of room"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- 7. SCREENSAVER -->
                 <StackPanel x:Name="PageScreensaver" Visibility="Collapsed">
                     <TextBlock Text="Windows Screensaver" Style="{StaticResource SectionTitle}"/>
                     <TextBlock Text="Register Vesper.scr to replace Fliqlo. Clicking Install stores a stable copy under LocalAppData so moving your project folder won't break it." Style="{StaticResource SectionSub}"/>

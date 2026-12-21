@@ -13,7 +13,28 @@ namespace Vesper.Models
         Pomodoro,
         Stopwatch,
         Weather,
-        SystemStats
+        SystemStats,
+        Pet
+    }
+
+    public enum PetSpecies
+    {
+        Cat,
+        Dog,
+        Bird,
+        Chihuahua,
+        GuineaPig,
+        Rabbit
+    }
+
+    public enum PetCoat
+    {
+        Cream,
+        AshGray,
+        Cinnamon,
+        Espresso,
+        Charcoal,
+        ThemeAccent
     }
 
     public enum ClockStyle
@@ -341,5 +362,104 @@ namespace Vesper.Models
         public bool IsCharging { get; set; }
         public TimeSpan Uptime { get; set; }
         public float[] CpuHistory { get; set; }
+    }
+
+    public class PetState
+    {
+        public string Name { get; set; }
+        public string SpeciesName { get; set; }
+        public string CoatName { get; set; }
+        public double Hunger { get; set; }
+        public double Thirst { get; set; }
+        public double Happiness { get; set; }
+        public double Energy { get; set; }
+        public double Sunlight { get; set; }
+        public double PlantGrowth { get; set; }
+        public double FoodBowlLevel { get; set; }
+        public double WaterBowlLevel { get; set; }
+        public bool BowlLevelsInitialized { get; set; }
+        public bool CurtainOpen { get; set; }
+        public bool LampOn { get; set; }
+        public string AdoptedUtc { get; set; }
+        public string LastUpdatedUtc { get; set; }
+        public int TotalFeeds { get; set; }
+        public int TotalPlays { get; set; }
+        public int TotalPets { get; set; }
+
+        public PetState()
+        {
+            ResetDefaults("Mochi", PetSpecies.Cat, PetCoat.Cream);
+        }
+
+        public void ResetDefaults(string name, PetSpecies species, PetCoat coat)
+        {
+            Name = string.IsNullOrWhiteSpace(name) ? "Mochi" : name.Trim();
+            SpeciesName = species.ToString();
+            CoatName = coat.ToString();
+            Hunger = 84;
+            Thirst = 86;
+            Happiness = 88;
+            Energy = 82;
+            Sunlight = 74;
+            PlantGrowth = 32;
+            FoodBowlLevel = 82;
+            WaterBowlLevel = 84;
+            BowlLevelsInitialized = true;
+            CurtainOpen = true;
+            LampOn = false;
+            string nowIso = DateTime.UtcNow.ToString("o");
+            AdoptedUtc = nowIso;
+            LastUpdatedUtc = nowIso;
+            TotalFeeds = 0;
+            TotalPlays = 0;
+            TotalPets = 0;
+        }
+
+        public PetSpecies GetSpecies()
+        {
+            PetSpecies sp;
+            if (Enum.TryParse<PetSpecies>(SpeciesName, true, out sp)) return sp;
+            return PetSpecies.Cat;
+        }
+
+        public PetCoat GetCoat()
+        {
+            PetCoat ct;
+            if (Enum.TryParse<PetCoat>(CoatName, true, out ct)) return ct;
+            return PetCoat.Cream;
+        }
+
+        public static string FormatSpeciesName(PetSpecies sp)
+        {
+            if (sp == PetSpecies.GuineaPig) return "Guinea Pig";
+            return sp.ToString();
+        }
+
+        public static string FormatCoatName(PetCoat coat)
+        {
+            if (coat == PetCoat.AshGray) return "Ash Gray";
+            if (coat == PetCoat.ThemeAccent) return "Theme Accent";
+            return coat.ToString();
+        }
+
+        public int GetDaysTogether()
+        {
+            DateTime adopted;
+            if (!DateTime.TryParse(AdoptedUtc, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out adopted))
+                return 1;
+            double days = (DateTime.UtcNow - adopted.ToUniversalTime()).TotalDays;
+            return Math.Max(1, (int)Math.Floor(days) + 1);
+        }
+
+        public Color ResolveCoatColor(ThemePalette theme)
+        {
+            PetCoat coat = GetCoat();
+            if (coat == PetCoat.AshGray) return Color.FromRgb(166, 168, 170);
+            if (coat == PetCoat.Cinnamon) return Color.FromRgb(178, 126, 88);
+            if (coat == PetCoat.Espresso) return Color.FromRgb(108, 78, 60);
+            if (coat == PetCoat.Charcoal) return Color.FromRgb(74, 72, 74);
+            if (coat == PetCoat.ThemeAccent && theme != null) return theme.Accent;
+            return Color.FromRgb(216, 206, 188); // Cream (calm, low-glare)
+        }
     }
 }
