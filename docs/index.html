@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="google-site-verification" content="tLzZ4bmmNb6aLxC7G6UkLEJZEx7XdPPfuqk3yYpOKhM" />
   <title>Vesper Screensaver — Free Fliqlo Alternative &amp; StandBy Display for Windows &amp; macOS</title>
-  <meta name="description" content="Vesper is a free, open-source, low-glare StandBy-style desk display and Fliqlo alternative screensaver for Windows (.scr) and macOS (.saver) with flip clock, cozy virtual pet room, optional multi-page layouts, music, synced lyrics, 12 visualizers, hyper-local weather, calendar, and Pomodoro." />
+  <meta name="description" content="Vesper is a free, open-source, low-glare StandBy-style desk display and Fliqlo alternative screensaver for Windows (.scr) and macOS (.saver) with flip clock, Soft Storybook 2D pet room, music &amp; synced lyrics, 12 visualizers, hyper-local weather, calendar, and Pomodoro." />
   <link rel="canonical" href="https://dhruvchaudhary20.github.io/vesper/" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Vesper Screensaver — Free Fliqlo Alternative for Windows &amp; macOS" />
-  <meta property="og:description" content="Calm, low-glare StandBy desk display and native screensaver with flip clock, music &amp; synced lyrics, 12 audio visualizers, weather, calendar, and Pomodoro." />
+  <meta property="og:description" content="Calm, low-glare StandBy desk display and native screensaver with flip clock, cozy virtual pet room, music &amp; synced lyrics, 12 audio visualizers, weather, calendar, and Pomodoro." />
   <meta property="og:url" content="https://dhruvchaudhary20.github.io/vesper/" />
   <meta property="og:site_name" content="Vesper" />
   <meta name="twitter:card" content="summary" />
@@ -27,7 +27,7 @@
     "operatingSystem": "Windows 10, Windows 11, macOS 12+",
     "applicationCategory": "UtilitiesApplication",
     "license": "https://opensource.org/licenses/MIT",
-    "description": "Minimal, low-glare StandBy-style desk display and native screensaver for Windows (.scr) and macOS (.saver) with flip clock, cozy virtual pet room, optional multi-page layouts, music, synced lyrics, 12 audio visualizers, hyper-local weather, calendar, and Pomodoro.",
+    "description": "Minimal, low-glare StandBy-style desk display and native screensaver for Windows (.scr) and macOS (.saver) with flip clock, Soft Storybook 2D pet room, optional multi-page layouts, music, synced lyrics, 12 audio visualizers, hyper-local weather, calendar, and Pomodoro.",
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -39,59 +39,107 @@
     :root {
       --bg: #080809;
       --surface: #111113;
-      --surface-hover: #19191c;
+      --surface-hover: #18181b;
       --border: #232220;
-      --text: #e2dcd2;
+      --border-strong: #32302c;
+      --text: #e6dfd5;
       --muted: #8a847b;
       --accent: #c49b63;
-      --accent-dim: #33281a;
+      --accent-dim: #2b2216;
       --card: #141312;
       --card-edge: #2a2622;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; color-scheme: dark; }
+
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
-      background:
-        radial-gradient(ellipse 70% 50% at 50% 0%, rgba(255,255,255,0.03), transparent 70%),
-        var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable", "Segoe UI", Inter, Roboto, sans-serif;
+      background-color: var(--bg);
       color: var(--text);
       min-height: 100vh;
       line-height: 1.55;
-      transition: background-color 0.35s ease, color 0.35s ease;
+      overflow-x: hidden;
       -webkit-font-smoothing: antialiased;
+      transition: background-color 0.45s var(--ease), color 0.45s var(--ease);
+    }
+
+    /* Subtle ambient horizon glow reacting to active Vesper theme */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(ellipse 68% 42% at 50% -6%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 68%),
+        radial-gradient(ellipse 46% 36% at 15% 40%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 72%),
+        radial-gradient(ellipse 46% 36% at 88% 72%, color-mix(in srgb, var(--accent) 4%, transparent), transparent 72%);
+      transition: background 0.6s var(--ease);
+    }
+
+    /* Delicate matte grain for hardware-like OLED feel */
+    .grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.026;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     }
 
     a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; }
 
+    html, body { max-width: 100%; overflow-x: hidden; }
     .wrap {
-      max-width: 1080px;
+      position: relative;
+      z-index: 1;
+      max-width: 1120px;
       margin: 0 auto;
       padding: 0 24px;
     }
 
-    /* Header */
+    /* Sticky frosted header */
     header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      background: color-mix(in srgb, var(--bg) 76%, transparent);
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+      transition: background-color 0.45s var(--ease), border-color 0.45s var(--ease);
+    }
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 15px 24px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 26px 0;
     }
     .brand {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 10px;
       font-weight: 600;
-      letter-spacing: 0.2em;
-      font-size: 13px;
+      letter-spacing: 0.24em;
+      font-size: 12px;
+      color: var(--text);
     }
-    .brand-dot {
-      width: 9px;
-      height: 9px;
+    .brand-led {
+      width: 8px;
+      height: 8px;
       border-radius: 50%;
       background: var(--accent);
-      transition: background-color 0.35s ease;
+      box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 65%, transparent);
+      animation: breathe 3.8s ease-in-out infinite;
+      transition: background-color 0.45s var(--ease), box-shadow 0.45s var(--ease);
+    }
+    @keyframes breathe {
+      0%, 100% { opacity: 0.65; transform: scale(0.95); }
+      50% { opacity: 1; transform: scale(1.08); }
     }
     nav {
       display: flex;
@@ -100,554 +148,743 @@
       font-size: 13px;
       color: var(--muted);
     }
+    nav a { transition: color 0.2s ease; }
     nav a:hover { color: var(--text); }
+    .nav-dl {
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border));
+      background: color-mix(in srgb, var(--accent-dim) 70%, transparent);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.25s var(--ease);
+    }
+    .nav-dl:hover {
+      background: color-mix(in srgb, var(--accent) 18%, var(--bg));
+      color: var(--accent);
+    }
 
     /* Hero */
     .hero {
       text-align: center;
-      padding: 46px 0 36px;
+      padding: 46px 0 38px;
     }
     .eyebrow {
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
       font-size: 11px;
+      font-weight: 600;
       letter-spacing: 0.14em;
       text-transform: uppercase;
-      color: var(--accent);
-      background: var(--accent-dim);
-      border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-      padding: 5px 13px;
+      color: var(--muted);
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      border: 1px solid var(--border);
+      padding: 6px 14px;
       border-radius: 999px;
-      margin-bottom: 22px;
-      transition: all 0.35s ease;
+      margin-bottom: 24px;
+      transition: border-color 0.45s var(--ease), background-color 0.45s var(--ease);
     }
+    .eyebrow b { color: var(--accent); font-weight: 600; }
     h1 {
-      font-size: clamp(46px, 8vw, 84px);
+      font-size: clamp(50px, 8.8vw, 94px);
       font-weight: 600;
-      letter-spacing: -0.03em;
-      line-height: 1.02;
-      margin-bottom: 18px;
+      letter-spacing: -0.045em;
+      line-height: 0.96;
+      margin-bottom: 22px;
+      background: linear-gradient(180deg, var(--text) 18%, color-mix(in srgb, var(--text) 56%, var(--muted)) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
     }
     .tagline {
-      font-size: clamp(16px, 2.2vw, 19px);
+      font-size: clamp(16px, 2vw, 19px);
       color: var(--muted);
-      max-width: 580px;
-      margin: 0 auto 30px;
+      max-width: 560px;
+      margin: 0 auto 34px;
       font-weight: 400;
+      line-height: 1.55;
+      letter-spacing: -0.01em;
     }
 
     .cta-row {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 12px;
+      gap: 11px;
       margin-bottom: 16px;
     }
     .btn {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 9px;
       padding: 13px 22px;
-      border-radius: 12px;
-      font-size: 14px;
+      border-radius: 13px;
+      font-size: 13.5px;
       font-weight: 600;
       border: 1px solid var(--border);
-      background: var(--surface);
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
       color: var(--text);
       cursor: pointer;
-      transition: transform 0.15s ease, border-color 0.2s ease, background-color 0.25s ease;
+      letter-spacing: -0.01em;
+      transition: transform 0.2s var(--ease), border-color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease;
     }
-    .btn:hover { transform: translateY(-1px); border-color: var(--muted); background: var(--surface-hover); }
+    .btn:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+      background: var(--surface-hover);
+    }
     .btn-primary {
-      background: var(--accent-dim);
-      border-color: var(--accent);
+      background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 22%, var(--surface)), var(--accent-dim));
+      border-color: color-mix(in srgb, var(--accent) 68%, var(--border));
       color: var(--accent);
+      box-shadow: 0 8px 30px color-mix(in srgb, var(--accent) 14%, transparent);
     }
     .btn-primary:hover {
-      background: color-mix(in srgb, var(--accent) 22%, var(--bg));
+      background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 28%, var(--surface)), color-mix(in srgb, var(--accent) 14%, var(--bg)));
       border-color: var(--accent);
+      box-shadow: 0 12px 36px color-mix(in srgb, var(--accent) 22%, transparent);
     }
+    .btn svg { width: 15px; height: 15px; opacity: 0.9; flex-shrink: 0; }
+    .btn .ext { opacity: 0.6; font-size: 11.5px; font-weight: 500; }
+
     .meta-note {
       font-size: 12px;
       color: var(--muted);
-      margin-bottom: 42px;
+      margin-bottom: 34px;
+      letter-spacing: 0.01em;
     }
-    .meta-note a { text-decoration: underline; text-underline-offset: 3px; }
+    .meta-note a {
+      text-decoration: underline;
+      text-decoration-color: color-mix(in srgb, var(--muted) 45%, transparent);
+      text-underline-offset: 3px;
+      transition: color 0.2s ease;
+    }
+    .meta-note a:hover { color: var(--accent); text-decoration-color: var(--accent); }
 
-    /* Interactive Screen Mockup */
+    /* Interactive Cozy Studio Stage Frame */
+    .stage-shell {
+      position: relative;
+      border-radius: 26px;
+      padding: 1px;
+      background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 26%, var(--border)), var(--border) 42%, color-mix(in srgb, var(--border) 60%, transparent));
+      box-shadow:
+        0 40px 110px rgba(0, 0, 0, 0.72),
+        0 0 80px color-mix(in srgb, var(--accent) 6%, transparent);
+      transition: background 0.45s var(--ease), box-shadow 0.45s var(--ease);
+    }
     .stage-frame {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 22px;
-      padding: 18px;
-      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55);
-      transition: background-color 0.35s ease, border-color 0.35s ease;
+      background: color-mix(in srgb, var(--bg) 96%, #000);
+      border-radius: 25px;
+      padding: 16px;
+      overflow: hidden;
+    }
+    .stage-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px 12px;
+      font-size: 10.5px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .stage-dots { display: flex; gap: 6px; }
+    .stage-dots i {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: color-mix(in srgb, var(--muted) 35%, transparent);
+      display: block;
     }
     .stage-grid {
       display: grid;
-      grid-template-columns: 1.12fr 1fr;
+      grid-template-columns: 1.05fr 1.02fr 0.92fr;
       grid-template-rows: auto auto;
-      gap: 14px;
+      gap: 12px;
     }
+    .stage-grid > *, .stage-bottom > *, .bento > *, .install-layout > * { min-width: 0; }
     .w-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 18px;
-      padding: 18px;
+      padding: 16px;
       text-align: left;
-      transition: background-color 0.35s ease, border-color 0.35s ease;
+      position: relative;
+      overflow: hidden;
+      transition: background-color 0.4s var(--ease), border-color 0.35s var(--ease);
+    }
+    .w-card:hover { border-color: color-mix(in srgb, var(--accent) 32%, var(--border)); }
+
+    /* Music Card */
+    .music-wrap { display: flex; flex-direction: column; justify-content: space-between; min-height: 196px; }
+    .music-top { display: flex; align-items: center; gap: 14px; margin-top: 2px; }
+    .art-box {
+      width: 74px; height: 74px; flex-shrink: 0;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      background: radial-gradient(circle at 28% 26%, color-mix(in srgb, var(--accent) 42%, var(--card)), var(--card) 74%);
+      display: flex; align-items: center; justify-content: center;
+      color: color-mix(in srgb, var(--text) 62%, var(--muted));
+    }
+    .art-box svg { width: 24px; height: 24px; }
+    .track-badge { font-size: 9.5px; letter-spacing: 0.12em; font-weight: 600; color: var(--accent); margin-bottom: 3px; }
+    .track-title { font-size: 16.5px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; }
+    .track-artist { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .track-lyric { font-size: 11.5px; color: color-mix(in srgb, var(--text) 78%, transparent); margin-top: 8px; font-style: italic; }
+    .prog-row {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 9.5px; color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      margin-top: 12px;
+    }
+    .prog-track { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.08); overflow: hidden; }
+    .prog-fill { width: 42%; height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.5s linear, background-color 0.4s ease; }
+    .music-ctrl {
+      display: flex; align-items: center; justify-content: space-between; margin-top: 10px;
+    }
+    .m-btns { display: flex; align-items: center; gap: 8px; }
+    .m-circle {
+      width: 26px; height: 26px; border-radius: 50%;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.03);
+      color: var(--text); display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; font-size: 10px; transition: all 0.2s ease;
+    }
+    .m-circle.play {
+      width: 32px; height: 32px;
+      border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
+      background: var(--accent-dim); color: var(--accent);
+    }
+    .m-circle:hover { border-color: var(--accent); }
+    .m-pill {
+      font-size: 9px; letter-spacing: 0.1em; font-weight: 600;
+      padding: 3px 8px; border-radius: 999px;
+      border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border));
+      color: var(--accent); background: var(--accent-dim);
     }
 
-    /* Flip Clock Preview */
-    .flip-wrap {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      min-height: 220px;
-    }
-    .flip-pair {
-      display: flex;
-      gap: 12px;
-      width: 100%;
-      justify-content: center;
-    }
+    /* Flip Clock */
+    .flip-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 196px; }
+    .flip-pair { display: flex; gap: 10px; width: 100%; justify-content: center; }
     .flip-tile {
       position: relative;
       flex: 1;
-      max-width: 185px;
-      aspect-ratio: 1.04 / 1;
-      background: var(--card);
+      max-width: 152px;
+      aspect-ratio: 1.02 / 1;
+      background: linear-gradient(180deg, color-mix(in srgb, var(--card) 92%, #fff 4%), var(--card));
       border: 1px solid var(--card-edge);
-      border-radius: 16px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: clamp(46px, 7.5vw, 94px);
+      border-radius: 15px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: clamp(44px, 5.4vw, 76px);
       font-weight: 700;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.03em;
       overflow: hidden;
       font-variant-numeric: tabular-nums;
-      transition: background-color 0.35s ease, border-color 0.35s ease;
-    }
-    .flip-tile::before {
-      content: "";
-      position: absolute;
-      inset: 0 0 50% 0;
-      background: linear-gradient(180deg, rgba(255,255,255,0.045), transparent);
-      pointer-events: none;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+      transition: background-color 0.4s var(--ease), border-color 0.4s var(--ease);
     }
     .flip-tile::after {
       content: "";
       position: absolute;
       left: 0; right: 0; top: 50%;
-      height: 2px;
+      height: 1.5px;
       background: var(--bg);
-      opacity: 0.85;
+      opacity: 0.9;
     }
     .flip-corner {
-      position: absolute;
-      bottom: 8px;
-      font-size: 10px;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      z-index: 2;
+      position: absolute; bottom: 7px;
+      font-size: 9.5px; font-weight: 600; letter-spacing: 0.1em; z-index: 2;
     }
-    .flip-corner.left { left: 11px; color: var(--accent); }
-    .flip-corner.right { right: 11px; color: var(--muted); }
+    .flip-corner.left { left: 10px; color: var(--accent); }
+    .flip-corner.right { right: 10px; color: var(--muted); }
     .flip-date {
-      margin-top: 12px;
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.12em;
-      color: var(--muted);
+      margin-top: 11px;
+      font-size: 10px; font-weight: 600; letter-spacing: 0.14em; color: var(--muted);
     }
 
-    /* Music Preview */
-    .music-wrap {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      min-height: 220px;
+    /* Right top split: Weather + Pomodoro */
+    .top-right-stack { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .mini-label {
+      font-size: 9px; letter-spacing: 0.13em; font-weight: 600;
+      color: var(--accent); margin-bottom: 6px;
+      display: flex; justify-content: space-between; align-items: center;
     }
-    .music-top {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      margin-top: 8px;
-    }
-    .art-box {
-      width: 92px;
-      height: 92px;
-      flex-shrink: 0;
-      border-radius: 14px;
-      border: 1px solid var(--border);
-      background:
-        radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--accent) 42%, var(--card)), var(--card) 75%);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 28px;
-      color: var(--muted);
-    }
-    .track-badge {
-      font-size: 10px;
-      letter-spacing: 0.1em;
-      font-weight: 600;
-      color: var(--accent);
-      margin-bottom: 4px;
-    }
-    .track-title { font-size: 19px; font-weight: 600; line-height: 1.25; }
-    .track-artist { font-size: 13px; color: var(--muted); margin-top: 2px; }
-    .track-lyric { font-size: 12px; color: var(--text); opacity: 0.85; margin-top: 10px; }
-    .prog-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 10px;
-      color: var(--muted);
-      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-      margin-top: 14px;
-    }
-    .prog-track {
-      flex: 1;
-      height: 3.5px;
-      border-radius: 2px;
-      background: rgba(255,255,255,0.09);
-      overflow: hidden;
-    }
-    .prog-fill {
-      width: 42%;
-      height: 100%;
-      background: var(--accent);
-      border-radius: 2px;
-      transition: background-color 0.35s ease;
-    }
+    .weather-card { display: flex; flex-direction: column; justify-content: space-between; }
+    .weather-temp { font-size: 36px; font-weight: 300; line-height: 1; letter-spacing: -0.03em; margin-top: 4px; }
+    .weather-cond { font-size: 11.5px; font-weight: 600; margin-top: 10px; }
+    .weather-meta { font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .pomo-box { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+    .pomo-svg { width: 92px; height: 92px; }
+    .pomo-time { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 15.5px; font-weight: 700; fill: var(--text); }
+    .pomo-sub { font-size: 8px; letter-spacing: 0.14em; font-weight: 600; fill: var(--accent); }
 
-    /* Bottom Preview Row */
+    /* Bottom row: Cozy Pet Room Sky + Calendar + Interactive Visualizer */
     .stage-bottom {
       grid-column: 1 / -1;
       display: grid;
-      grid-template-columns: 0.9fr 0.95fr 1.25fr 0.72fr;
-      gap: 14px;
+      grid-template-columns: 1.5fr 0.85fr 0.95fr;
+      gap: 12px;
     }
-    .mini-label {
-      font-size: 9.5px;
-      letter-spacing: 0.1em;
-      font-weight: 600;
-      color: var(--accent);
-      margin-bottom: 8px;
-    }
-    .weather-temp { font-size: 40px; font-weight: 300; line-height: 1.05; }
-    .weather-cond { font-size: 12px; font-weight: 600; margin-top: 10px; }
-    .weather-meta { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
 
+    /* Miniature Cozy Pet Room with Real 24h Sky */
+    .pet-room-card {
+      padding: 0;
+      min-height: 174px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+    }
+    .pet-room-canvas {
+      position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    }
+    .pet-room-hud {
+      position: relative; z-index: 2;
+      display: flex; align-items: flex-start; justify-content: space-between;
+      padding: 12px 14px;
+      margin-bottom: auto;
+    }
+    .pet-badge {
+      font-size: 9px; letter-spacing: 0.11em; font-weight: 600;
+      color: var(--text);
+      padding: 5px 10px; border-radius: 999px;
+      background: color-mix(in srgb, var(--bg) 74%, transparent);
+      border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+      backdrop-filter: blur(8px);
+    }
+    .sky-pills {
+      display: inline-flex; gap: 3px; padding: 3px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--bg) 74%, transparent);
+      border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+      backdrop-filter: blur(8px);
+    }
+    .sky-pill {
+      border: none; background: transparent; color: var(--muted);
+      font-size: 9px; font-weight: 600; padding: 3px 8px; border-radius: 999px;
+      cursor: pointer; transition: all 0.2s ease;
+    }
+    .sky-pill:hover { color: var(--text); }
+    .sky-pill.active { background: var(--accent-dim); color: var(--accent); }
+
+    /* Mini Calendar */
     .cal-grid {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      gap: 2px;
-      text-align: center;
-      font-size: 10px;
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px;
+      text-align: center; font-size: 9.5px; margin-top: 6px;
     }
-    .cal-wd { color: var(--muted); opacity: 0.7; font-weight: 600; margin-bottom: 2px; }
-    .cal-d { padding: 2px 0; border-radius: 5px; }
+    .cal-wd { color: var(--muted); opacity: 0.65; font-weight: 600; margin-bottom: 3px; }
+    .cal-d { padding: 3px 0; border-radius: 5px; font-variant-numeric: tabular-nums; }
     .cal-d.today {
-      background: var(--accent-dim);
-      color: var(--accent);
-      border: 1px solid color-mix(in srgb, var(--accent) 65%, transparent);
+      background: var(--accent-dim); color: var(--accent);
+      border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
       font-weight: 600;
     }
 
+    /* Interactive Visualizer Card */
     .vis-box {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      cursor: pointer;
+      display: flex; flex-direction: column; justify-content: space-between;
+      cursor: pointer; user-select: none;
     }
-    .vis-bars {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 3px;
-      height: 78px;
-      padding: 6px 2px 0;
+    .vis-cycle {
+      font-size: 8.5px; letter-spacing: 0.1em; color: var(--muted);
+      border: 1px solid var(--border); padding: 2px 7px; border-radius: 999px;
+      background: color-mix(in srgb, var(--bg) 60%, transparent);
+      transition: all 0.2s ease;
     }
-    .vis-bar {
-      flex: 1;
-      border-radius: 3px;
-      background: var(--accent);
-      opacity: 0.72;
-      transition: height 0.16s ease, background-color 0.35s ease;
-      min-height: 6px;
-    }
-    .pomo-box {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-    }
-    .pomo-ring {
-      width: 96px;
-      height: 96px;
-      border-radius: 50%;
-      border: 4px solid var(--accent);
-      background: radial-gradient(circle, var(--accent-dim), transparent 72%);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      transition: border-color 0.35s ease;
-    }
-    .pomo-time { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 17px; font-weight: 700; }
+    .vis-box:hover .vis-cycle { border-color: var(--accent); color: var(--accent); }
+    .vis-canvas { width: 100%; height: 112px; display: block; margin-top: 4px; }
 
     /* Theme Switcher */
     .theme-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      margin-top: 20px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+      gap: 8px; margin-top: 22px;
     }
-    .theme-bar span {
-      font-size: 11px;
-      color: var(--muted);
-      margin-right: 4px;
-    }
+    .theme-bar span { font-size: 11px; color: var(--muted); margin-right: 6px; letter-spacing: 0.04em; }
     .swatch {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 6px 12px;
-      border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 12px; border-radius: 999px;
       border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--muted);
-      font-size: 11.5px;
-      cursor: pointer;
-      transition: all 0.2s ease;
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      color: var(--muted); font-size: 11.5px; font-weight: 500;
+      cursor: pointer; transition: all 0.25s var(--ease);
     }
-    .swatch:hover { color: var(--text); border-color: var(--muted); }
-    .swatch.active { color: var(--text); border-color: var(--accent); background: var(--accent-dim); }
-    .swatch-dot { width: 10px; height: 10px; border-radius: 50%; }
+    .swatch:hover { color: var(--text); border-color: var(--border-strong); transform: translateY(-1px); }
+    .swatch.active { color: var(--text); border-color: color-mix(in srgb, var(--accent) 68%, var(--border)); background: var(--accent-dim); }
+    .swatch-dot { width: 9px; height: 9px; border-radius: 50%; }
 
     /* Sections */
-    section { padding: 72px 0; border-top: 1px solid var(--border); }
-    h2 {
-      font-size: clamp(24px, 3.6vw, 34px);
-      font-weight: 600;
-      letter-spacing: -0.02em;
-      margin-bottom: 10px;
+    section { padding: 84px 0; border-top: 1px solid color-mix(in srgb, var(--border) 80%, transparent); }
+    .sec-kicker {
+      font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase;
+      font-weight: 600; color: var(--accent); margin-bottom: 10px;
     }
-    .sec-lead { color: var(--muted); font-size: 15px; margin-bottom: 34px; max-width: 620px; }
+    h2 {
+      font-size: clamp(28px, 4vw, 42px);
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      line-height: 1.08;
+      margin-bottom: 14px;
+    }
+    .sec-lead { color: var(--muted); font-size: 15.5px; margin-bottom: 40px; max-width: 600px; line-height: 1.6; }
 
-    .features {
+    /* Bento Feature Grid */
+    .bento {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 14px;
     }
-    .feat {
-      background: var(--surface);
+    .b-card {
+      position: relative;
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 20px;
+      border-radius: 20px;
+      padding: 26px;
+      overflow: hidden;
+      transition: transform 0.25s var(--ease), border-color 0.3s ease, background-color 0.4s ease;
     }
-    .feat h3 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
-    .feat p { font-size: 13px; color: var(--muted); }
+    .b-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+      background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 0%), color-mix(in srgb, var(--accent) 10%, transparent), transparent 65%);
+      transition: opacity 0.3s ease;
+    }
+    .b-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 36%, var(--border)); }
+    .b-card:hover::before { opacity: 1; }
+    .b-card.span-2 { grid-column: span 2; }
+    .b-card.spotlight {
+      background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 8%, var(--surface)), var(--surface) 58%);
+      border-color: color-mix(in srgb, var(--accent) 36%, var(--border));
+    }
+    .b-icon {
+      width: 34px; height: 34px; border-radius: 10px;
+      border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
+      background: var(--accent-dim);
+      color: var(--accent);
+      display: inline-flex; align-items: center; justify-content: center;
+      margin-bottom: 16px;
+    }
+    .b-icon svg { width: 17px; height: 17px; }
+    .b-card h3 { font-size: 16.5px; font-weight: 600; letter-spacing: -0.015em; margin-bottom: 7px; }
+    .b-card p { font-size: 13.5px; color: var(--muted); line-height: 1.6; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 18px; }
+    .chip {
+      font-size: 11px; font-weight: 500;
+      color: color-mix(in srgb, var(--text) 85%, transparent);
+      background: color-mix(in srgb, var(--bg) 72%, transparent);
+      border: 1px solid var(--border);
+      padding: 4px 10px; border-radius: 999px;
+    }
 
-    /* Install Tabs */
+    /* Install Section */
+    .install-layout {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 20px;
+      align-items: start;
+    }
     .tabs {
-      display: inline-flex;
-      gap: 6px;
+      display: inline-flex; gap: 4px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 4px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
     .tab-btn {
-      background: transparent;
-      border: none;
-      color: var(--muted);
-      font-size: 13px;
-      font-weight: 600;
-      padding: 8px 18px;
-      border-radius: 8px;
-      cursor: pointer;
+      background: transparent; border: none; color: var(--muted);
+      font-size: 13px; font-weight: 600; padding: 8px 18px; border-radius: 8px;
+      cursor: pointer; transition: all 0.2s ease;
     }
+    .tab-btn:hover { color: var(--text); }
     .tab-btn.active { background: var(--accent-dim); color: var(--accent); }
     .install-panel {
       display: none;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 22px 24px;
+      border-radius: 20px;
+      padding: 26px 28px;
     }
     .install-panel.active { display: block; }
-    .install-panel ol {
-      padding-left: 20px;
-      font-size: 14px;
-      color: var(--text);
+    .install-panel ol { list-style: none; counter-reset: st; }
+    .install-panel li {
+      counter-increment: st;
+      display: flex; align-items: flex-start; gap: 14px;
+      font-size: 14px; color: var(--text); margin-bottom: 16px;
     }
-    .install-panel li { margin-bottom: 10px; }
+    .install-panel li:last-of-type { margin-bottom: 0; }
+    .install-panel li::before {
+      content: counter(st);
+      width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%;
+      background: var(--accent-dim); border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border));
+      color: var(--accent); font-size: 11px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; margin-top: 1px;
+    }
     .install-panel code {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      padding: 2px 7px;
-      border-radius: 6px;
-      font-size: 12.5px;
+      background: var(--bg); border: 1px solid var(--border);
+      padding: 2px 7px; border-radius: 6px; font-size: 12px;
       font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
       color: var(--accent);
     }
+    .copy-bar {
+      margin-top: 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 12px 10px 14px;
+      border-radius: 12px; background: var(--bg); border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px; color: var(--muted);
+    }
+    .copy-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+    .copy-btn {
+      flex-shrink: 0; border: 1px solid var(--border); background: var(--surface);
+      color: var(--muted); font-size: 11px; font-weight: 600;
+      padding: 5px 10px; border-radius: 7px; cursor: pointer; transition: all 0.2s ease;
+    }
+    .copy-btn:hover { color: var(--accent); border-color: var(--accent); }
     .warn-note {
-      margin-top: 14px;
-      padding: 12px 14px;
-      border-radius: 10px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      font-size: 12.5px;
-      color: var(--muted);
+      margin-top: 14px; padding: 13px 15px; border-radius: 12px;
+      background: color-mix(in srgb, var(--bg) 75%, transparent);
+      border: 1px solid var(--border); font-size: 12.5px; color: var(--muted); line-height: 1.55;
     }
-
-    /* Shortcuts */
-    .shortcuts {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 12px;
-      margin-top: 14px;
+    .shortcuts-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 24px;
     }
+    .shortcuts-card h3 { font-size: 14px; font-weight: 600; margin-bottom: 14px; color: var(--text); }
     .sc-item {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 13px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 0; border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+      font-size: 13px; color: var(--muted);
     }
+    .sc-item:last-child { border-bottom: none; padding-bottom: 0; }
     .kbd {
       font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-      font-size: 11px;
-      color: var(--accent);
+      font-size: 10.5px; font-weight: 600; color: var(--accent);
       background: var(--accent-dim);
-      border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-      padding: 3px 8px;
-      border-radius: 6px;
+      border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+      padding: 3px 8px; border-radius: 6px;
     }
 
+    /* Privacy strip */
+    .privacy-box {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 22px; padding: 30px 32px;
+    }
+    .privacy-box p { font-size: 13.5px; color: var(--muted); max-width: 650px; line-height: 1.65; }
+    .privacy-box code { color: var(--accent); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+    .priv-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .priv-badge {
+      font-size: 11px; font-weight: 600; padding: 6px 12px; border-radius: 999px;
+      border: 1px solid var(--border); color: var(--text); background: var(--bg);
+    }
+
+    /* Footer */
     footer {
-      border-top: 1px solid var(--border);
-      padding: 34px 0 48px;
-      font-size: 12.5px;
-      color: var(--muted);
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 12px;
+      border-top: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+      padding: 34px 0 54px;
+      font-size: 12.5px; color: var(--muted);
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
     }
     footer a:hover { color: var(--text); }
 
-    @media (max-width: 820px) {
-      .stage-grid { grid-template-columns: 1fr; }
-      .stage-bottom { grid-template-columns: 1fr 1fr; }
-      .features { grid-template-columns: 1fr; }
-      nav a.hide-sm { display: none; }
+    /* Gentle scroll reveal */
+    .reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.65s var(--ease), transform 0.65s var(--ease); }
+    .reveal.in { opacity: 1; transform: translateY(0); }
+    @media (prefers-reduced-motion: reduce) {
+      .reveal { opacity: 1; transform: none; transition: none; }
+      .brand-led { animation: none; }
     }
-    @media (max-width: 500px) {
+
+    @media (max-width: 960px) {
+      .stage-grid { grid-template-columns: 1fr 1fr; }
+      .top-right-stack { grid-column: 1 / -1; }
+      .stage-bottom { grid-template-columns: 1fr 1fr; }
+      .pet-room-card { grid-column: 1 / -1; min-height: 185px; }
+      .bento { grid-template-columns: 1fr 1fr; }
+      .b-card.span-2 { grid-column: span 2; }
+      .install-layout { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 620px) {
+      .wrap { padding: 0 16px; }
+      .header-inner { padding: 14px 16px; }
+      .hero { padding-top: 38px; }
+      .eyebrow { font-size: 9.5px; letter-spacing: 0.08em; padding: 5px 11px; flex-wrap: wrap; justify-content: center; max-width: 100%; }
+      .cta-row { flex-direction: column; align-items: stretch; }
+      .cta-row .btn { width: 100%; }
+      .stage-topbar .hide-sm { display: none; }
+      .stage-frame { padding: 12px; }
+      .stage-grid { grid-template-columns: 1fr; }
+      .top-right-stack { grid-template-columns: 1fr 1fr; }
       .stage-bottom { grid-template-columns: 1fr; }
+      .pet-room-hud { flex-direction: column; gap: 8px; align-items: flex-start; }
+      .bento { grid-template-columns: 1fr; }
+      .b-card.span-2 { grid-column: span 1; }
+      nav { gap: 14px; }
+      nav a.hide-sm { display: none; }
+      .privacy-box { padding: 22px; }
+      .copy-bar { flex-wrap: nowrap; }
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <a href="#" class="brand"><span class="brand-dot"></span>VESPER</a>
+  <div class="ambient-bg" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header>
+    <div class="header-inner">
+      <a href="#" class="brand"><span class="brand-led"></span>VESPER</a>
       <nav>
         <a href="#features" class="hide-sm">Features</a>
         <a href="#install" class="hide-sm">Install</a>
         <a href="#privacy" class="hide-sm">Privacy</a>
         <a id="navGithub" href="https://github.com" target="_blank" rel="noopener">GitHub</a>
+        <a href="#install" class="nav-dl">Download</a>
       </nav>
-    </header>
+    </div>
+  </header>
 
+  <div class="wrap">
     <main>
-      <section class="hero" style="border-top:none; padding-top:34px;">
-        <div class="eyebrow">Free &amp; Open Source · Windows &amp; macOS</div>
+      <section class="hero" style="border-top:none;">
+        <div class="eyebrow"><b>v1.1.5</b> · Free &amp; Open Source · Windows &amp; macOS</div>
         <h1>Vesper</h1>
         <p class="tagline">
-          A calm, low-glare desk display and native screensaver with flip clock, cozy virtual pet room, music &amp; synced lyrics, 12 visualizers, hyper-local weather, calendar, and Pomodoro.
+          A calm, low-glare StandBy desk display and native screensaver — flip clock, cozy virtual pet room, music with synced lyrics, 12 visualizers, hyper-local weather, calendar, and Pomodoro.
         </p>
 
-        <div class="cta-row">
-          <a id="btnWin" class="btn btn-primary" href="#">Download for Windows <span style="opacity:.7;font-size:12px;">(.scr + .exe)</span></a>
-          <a id="btnMac" class="btn" href="#">Download for macOS <span style="opacity:.7;font-size:12px;">(.saver + .app)</span></a>
-          <a id="btnRepo" class="btn" href="https://github.com" target="_blank" rel="noopener">View Source</a>
+        <div class="cta-row" id="ctaRow">
+          <a id="btnWin" class="btn btn-primary" href="#">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.6 4.4v7H3v-5.9zm8.6-1.3L21 2.8v8.6h-9.4V4.2zM3 12.6h7.6v7L3 18.5v-5.9zm8.6 0H21v8.6l-9.4-1.4v-7.2z"/></svg>
+            Download for Windows <span class="ext">.scr + .exe</span>
+          </a>
+          <a id="btnMac" class="btn" href="#">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.6c0-2.1 1.7-3.2 1.8-3.3-1-1.4-2.5-1.6-3-1.7-1.3-.1-2.5.8-3.1.8-.6 0-1.6-.8-2.7-.7-1.4 0-2.6.8-3.3 2-1.4 2.5-.4 6.2 1 8.2.7 1 1.5 2.1 2.6 2 1 0 1.4-.7 2.7-.7 1.2 0 1.6.7 2.7.6 1.1 0 1.8-1 2.5-2 .8-1.1 1.1-2.2 1.1-2.3-.1 0-2.3-.9-2.3-2.9zM14.3 6.2c.6-.7 1-1.7.9-2.7-.9 0-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.6 1 .1 2-.5 2.5-1.2z"/></svg>
+            Download for macOS <span class="ext">.saver + .app</span>
+          </a>
+          <a id="btnRepo" class="btn" href="https://github.com" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Source
+          </a>
         </div>
+
         <div class="meta-note">
-          v1.1.5 · Windows 10/11 (~386 KB) &amp; macOS 12+ Universal · MIT License ·
+          Windows 10/11 (~386 KB native) &amp; macOS 12+ Universal · MIT License ·
           <a id="linkChecksums" href="#">SHA-256 Checksums</a>
         </div>
 
-        <!-- Live interactive desktop preview -->
-        <div class="stage-frame">
-          <div class="stage-grid">
-            <div class="w-card flip-wrap">
-              <div class="flip-pair">
-                <div class="flip-tile">
-                  <span id="clkHour">03</span>
-                  <span id="clkAmPm" class="flip-corner left">AM</span>
-                </div>
-                <div class="flip-tile">
-                  <span id="clkMin">42</span>
-                  <span id="clkSec" class="flip-corner right">18</span>
-                </div>
-              </div>
-              <div id="clkDate" class="flip-date">SUNDAY · 20 DECEMBER</div>
+        <!-- Live Interactive Cozy Studio Stage -->
+        <div class="stage-shell reveal in">
+          <div class="stage-frame">
+            <div class="stage-topbar">
+              <div class="stage-dots"><i></i><i></i><i></i></div>
+              <span>Live Interactive Preview</span>
+              <span class="hide-sm">Esc to Exit</span>
             </div>
 
-            <div class="w-card music-wrap">
-              <div class="music-top">
-                <div class="art-box">♪</div>
+            <div class="stage-grid">
+              <!-- Music -->
+              <div class="w-card music-wrap">
                 <div>
-                  <div class="track-badge">NOW PLAYING</div>
-                  <div class="track-title">Midnight Static</div>
-                  <div class="track-artist">Calm, dimmed &amp; theme-matched cover</div>
-                  <div class="track-lyric">“Quiet lights along the ceiling line…”</div>
+                  <div class="music-top">
+                    <div class="art-box">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                    </div>
+                    <div style="min-width:0;">
+                      <div class="track-badge">NOW PLAYING</div>
+                      <div class="track-title">Midnight Static</div>
+                      <div class="track-artist">Dimmed &amp; theme-matched</div>
+                      <div class="track-lyric">“Quiet lights along the ceiling line…”</div>
+                    </div>
+                  </div>
+                  <div class="prog-row">
+                    <span id="trkElapsed">1:24</span>
+                    <div class="prog-track"><div class="prog-fill" id="trkFill"></div></div>
+                    <span>3:18</span>
+                  </div>
+                </div>
+                <div class="music-ctrl">
+                  <span style="font-size:8.5px; color:var(--muted); letter-spacing:0.08em;">CALM ART</span>
+                  <div class="m-btns">
+                    <button class="m-circle" aria-label="Previous" type="button">«</button>
+                    <button class="m-circle play" id="btnPreviewPlay" aria-label="Toggle preview playback" type="button">⏸</button>
+                    <button class="m-circle" aria-label="Next" type="button">»</button>
+                  </div>
+                  <span class="m-pill">LYRICS</span>
                 </div>
               </div>
-              <div class="prog-row">
-                <span>1:24</span>
-                <div class="prog-track"><div class="prog-fill"></div></div>
-                <span>3:18</span>
-              </div>
-            </div>
 
-            <div class="stage-bottom">
-              <div class="w-card">
-                <div class="mini-label">HYPER-LOCAL</div>
-                <div class="weather-temp">18°</div>
-                <div class="weather-cond">Clear Night</div>
-                <div class="weather-meta">H 22°  L 14° · 62%</div>
-              </div>
-
-              <div class="w-card">
-                <div id="calTitle" class="mini-label">DECEMBER</div>
-                <div id="calGrid" class="cal-grid"></div>
-              </div>
-
-              <div class="w-card vis-box" id="visCard" title="Live preview">
-                <div class="mini-label" style="display:flex;justify-content:space-between;">
-                  <span>VISUALIZER</span>
-                  <span style="color:var(--muted);">12 STYLES</span>
+              <!-- Flip Clock -->
+              <div class="w-card flip-wrap">
+                <div class="flip-pair">
+                  <div class="flip-tile">
+                    <span id="clkHour">03</span>
+                    <span id="clkAmPm" class="flip-corner left">PM</span>
+                  </div>
+                  <div class="flip-tile">
+                    <span id="clkMin">42</span>
+                    <span id="clkSec" class="flip-corner right">18</span>
+                  </div>
                 </div>
-                <div id="visBars" class="vis-bars"></div>
+                <div id="clkDate" class="flip-date">TUESDAY · 22 DECEMBER</div>
               </div>
 
-              <div class="w-card pomo-box">
-                <div class="pomo-ring">
-                  <div style="font-size:8.5px;color:var(--accent);font-weight:600;letter-spacing:.1em;">FOCUS</div>
-                  <div class="pomo-time">25:00</div>
+              <!-- Weather + Pomodoro -->
+              <div class="top-right-stack">
+                <div class="w-card weather-card">
+                  <div class="mini-label">LOCAL</div>
+                  <div>
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+                    <div class="weather-temp">18°</div>
+                  </div>
+                  <div>
+                    <div class="weather-cond">Clear Night</div>
+                    <div class="weather-meta">H 22° · L 14°</div>
+                  </div>
+                </div>
+
+                <div class="w-card pomo-box">
+                  <svg class="pomo-svg" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="41" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="5"/>
+                    <circle id="pomoArc" cx="50" cy="50" r="41" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round"
+                            stroke-dasharray="257.6" stroke-dashoffset="64" transform="rotate(-90 50 50)"/>
+                    <text x="50" y="45" text-anchor="middle" class="pomo-sub">FOCUS</text>
+                    <text x="50" y="61" text-anchor="middle" class="pomo-time">25:00</text>
+                  </svg>
+                </div>
+              </div>
+
+              <!-- Bottom Row -->
+              <div class="stage-bottom">
+                <!-- Interactive Cozy Pet Room 24h Window Preview -->
+                <div class="w-card pet-room-card">
+                  <canvas id="petRoomCanvas" class="pet-room-canvas"></canvas>
+                  <div class="pet-room-hud">
+                    <span class="pet-badge">MOCHI · 24H SKY WINDOW</span>
+                    <div class="sky-pills" role="group" aria-label="Window time of day preview">
+                      <button class="sky-pill" data-hour="6.75" type="button">Dawn</button>
+                      <button class="sky-pill" data-hour="12.5" type="button">Day</button>
+                      <button class="sky-pill" data-hour="17.75" type="button">Sunset</button>
+                      <button class="sky-pill" data-hour="0.5" type="button">Night</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Live Calendar -->
+                <div class="w-card">
+                  <div id="calTitle" class="mini-label">DECEMBER</div>
+                  <div id="calGrid" class="cal-grid"></div>
+                </div>
+
+                <!-- Interactive Visualizer -->
+                <div class="w-card vis-box" id="visCard" title="Click to switch visualizer style">
+                  <div class="mini-label">
+                    <span id="visStyleLabel">BARS</span>
+                    <span class="vis-cycle">CLICK TO CYCLE ↻</span>
+                  </div>
+                  <canvas id="visCanvas" class="vis-canvas"></canvas>
                 </div>
               </div>
             </div>
@@ -655,107 +892,167 @@
         </div>
 
         <div class="theme-bar" id="themeBar">
-          <span>Try a palette:</span>
+          <span>Palette:</span>
         </div>
       </section>
 
-      <section id="features">
+      <section id="features" class="reveal">
+        <div class="sec-kicker">Designed for dark rooms</div>
         <h2>Everything you want on a resting screen.</h2>
-        <p class="sec-lead">No harsh pure white glare, no clutter, no subscription. Keep only the widgets you want, resize everything, add extra pages when you need room, and switch calm dark palettes anytime.</p>
-        <div class="feat" style="margin-bottom:14px; border-color:color-mix(in srgb, var(--accent) 45%, var(--border)); background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 8%, var(--surface)), var(--surface));">
-          <div class="mini-label" style="margin-bottom:6px;">UPDATED IN v1.1.5 · WINDOWS</div>
-          <h3 style="font-size:17px; margin-bottom:6px;">Soft Storybook 2D Pet Room &amp; Free-Roam Enhancements</h3>
-          <p style="font-size:13.5px; color:var(--muted);">Adopt a <strong>Cat</strong>, <strong>Dog</strong>, <strong>Bird</strong>, <strong>Guinea Pig</strong>, or <strong>Rabbit</strong> with Soft Storybook 2D shading, spring-physics tails &amp; ears, walking leg strides, an open wooden <strong>Bird stand &amp; swing</strong> (with free flight, gliding, and relocated floor bowls), a continuous <strong>24-hour real-time window sky</strong> synced to time &amp; weather, and an arched doorway for <strong>Free Roam</strong> outside the room (plus forceful drag-out, wall climbing, border-off falling, per-widget interaction toggles, <strong>Fill Energy</strong> in Settings, realistic settling toy balls, Music progress-bar perch &amp; Play/Pause bouncing ball, Visualizer wheel/wave/center-bubble physics, and playful reversible UI nibbling).</p>
-        </div>
-        <div class="features">
-          <div class="feat">
-            <h3>Native Screensaver &amp; Manual Mode</h3>
-            <p>Works as a real Windows <code>.scr</code> (replacing Fliqlo) and macOS <code>.saver</code> — plus a manual fullscreen launcher whenever you want it on your desk.</p>
+        <p class="sec-lead">Calm matte surfaces, zero blinding white flashbangs, no bloat or subscriptions. Keep only the widgets you love, scale everything, and add extra pages whenever you need room.</p>
+
+        <div class="bento">
+          <div class="b-card span-2 spotlight">
+            <div class="b-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5Z"/><path d="M8 14v.5M16 14v.5M11.25 16.25h1.5L12 17l-.75-.75Z"/></svg>
+            </div>
+            <h3>Soft Storybook 2D Pet Room &amp; Free Roam <span style="color:var(--accent); font-size:12px; font-weight:500;">· Windows v1.1.5</span></h3>
+            <p>Adopt a <strong>Cat</strong>, <strong>Dog</strong>, <strong>Bird</strong>, <strong>Guinea Pig</strong>, or <strong>Rabbit</strong> with spring-physics tails &amp; ears, lively walking strides, an open wooden <strong>Bird stand &amp; swing</strong> (with free flight, gliding, and floor dishes), a continuous <strong>24-hour real-time window sky</strong>, and realistic settling toy balls. Open the arched wooden gate—or drag your pet out forcefully—to let it climb widget walls, spin inside the Circular Wave bubble, perch on the Music line, headbutt the Play/Pause button like a bouncing ball, and nibble UI buttons reversibly.</p>
+            <div class="chip-row">
+              <span class="chip">5 Companions</span>
+              <span class="chip">24h Dynamic Sky</span>
+              <span class="chip">Open Bird Stand</span>
+              <span class="chip">Free Roam &amp; Gate</span>
+              <span class="chip">Per-Widget Toggles</span>
+              <span class="chip">Fill Energy in Settings</span>
+            </div>
           </div>
-          <div class="feat">
-            <h3>Drag, Resize &amp; Optional Pages</h3>
-            <p>Press <strong>E</strong> to enter Customize mode: toggle any widget on/off, snap-drag to rearrange, resize from the corner, scroll to scale text, add pages anytime, or pick from 8 presets.</p>
+
+          <div class="b-card">
+            <div class="b-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+            </div>
+            <h3>Native Screensaver &amp; Manual</h3>
+            <p>Installs as a real Windows <code>.scr</code> (replacing Fliqlo) and macOS universal <code>.saver</code>, plus a standalone fullscreen desk app whenever you want it.</p>
           </div>
-          <div class="feat">
-            <h3>Theme-Matched Album Art &amp; Lyrics</h3>
-            <p>Bright album covers are automatically dimmed and remapped to your theme so they never flashbang a dark room. Optional online synced lyrics live in RAM only.</p>
+
+          <div class="b-card">
+            <div class="b-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            </div>
+            <h3>Drag, Resize &amp; Pages</h3>
+            <p>Press <strong>E</strong> to customize: snap-drag widgets, resize from corners, scroll to scale text, pick from 8 presets (including <em>Cozy Studio</em>), or add extra pages anytime.</p>
           </div>
-          <div class="feat">
-            <h3>12 Minimal Audio Visualizers</h3>
+
+          <div class="b-card">
+            <div class="b-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            </div>
+            <h3>Calmed Album Art &amp; Lyrics</h3>
+            <p>Album covers automatically dim and tint toward your active palette so bright artwork never blasts a dark room. Synced lyrics stream into RAM only.</p>
+          </div>
+
+          <div class="b-card">
+            <div class="b-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h3l2.5-7 4 14 3.5-10 2.5 5H22"/></svg>
+            </div>
+            <h3>12 Audio Visualizers</h3>
             <p>Bars, Mirrored Wave, Radial Ring, Horizon Line, Soft Dots, Ribbon, Double Halo, Twin Scope, LED Segments, Constellation, Circular Wave, and Minimal Line.</p>
           </div>
-          <div class="feat">
+
+          <div class="b-card">
+            <div class="b-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+            </div>
             <h3>Hyper-Local Weather</h3>
-            <p>Combines OpenStreetMap Nominatim, Photon, and Open-Meteo so small villages, neighborhoods, campuses, postal codes, and raw coordinates resolve cleanly.</p>
+            <p>Combines Open-Meteo, Nominatim, and Photon so even small villages, neighborhoods, campuses, PIN codes, and raw coordinates resolve accurately.</p>
           </div>
-          <div class="feat">
-            <h3>Night Red &amp; Burn-In Safety</h3>
-            <p>Schedule automatic Night Red hours, adjust the global dimming scrim, pick your font and card opacity, and enable subtle OLED pixel drift.</p>
+
+          <div class="b-card span-2">
+            <div class="b-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </div>
+            <h3>Night Red Schedule &amp; OLED Safety</h3>
+            <p>Switch manually across 6 low-glare palettes or schedule automatic <strong>Night Red</strong> hours, adjust global dimming scrim, font family, and card opacity, and enable subtle pixel shift to keep OLED panels relaxed all night.</p>
           </div>
         </div>
       </section>
 
-      <section id="install">
-        <h2>Install in under a minute</h2>
-        <p class="sec-lead">Exits with <strong>Esc</strong> or a <strong>double-click</strong> so single-clicks can control music, timers, and calendar notes (optional Fliqlo-style exit on mouse move available in Settings).</p>
+      <section id="install" class="reveal">
+        <div class="sec-kicker">Quick setup</div>
+        <h2>Install in under a minute.</h2>
+        <p class="sec-lead">Exits cleanly with <strong>Esc</strong> or a <strong>double-click</strong> so single-clicks work on music controls, timers, pets, and calendar notes (optional Fliqlo-style exit on mouse move in Settings).</p>
 
-        <div class="tabs">
-          <button class="tab-btn active" data-tab="win">Windows 10 / 11</button>
-          <button class="tab-btn" data-tab="mac">macOS 12+</button>
-        </div>
+        <div class="install-layout">
+          <div>
+            <div class="tabs">
+              <button class="tab-btn active" data-tab="win" type="button">Windows 10 / 11</button>
+              <button class="tab-btn" data-tab="mac" type="button">macOS 12+</button>
+            </div>
 
-        <div id="tab-win" class="install-panel active">
-          <ol>
-            <li>Download and extract the entire <code>Vesper-v1.1.5-win-x64.zip</code> folder (don’t run scripts from inside the zip viewer).</li>
-            <li>For manual fullscreen anytime, double-click <code>Vesper.exe</code> (or run <code>Vesper.exe --settings</code>).</li>
-            <li>To replace Fliqlo as your screensaver (no admin required), run <code>Install-Screensaver.bat</code>.</li>
-            <li>To uninstall the screensaver later, run <code>Uninstall-Screensaver.bat</code>.</li>
-          </ol>
-          <div class="warn-note">
-            <strong>SmartScreen note:</strong> Windows binaries are currently unsigned, so Windows may show <em>“Windows protected your PC”</em> on first run. Click <strong>More info → Run anyway</strong>, or verify the hash in <code>SHA256SUMS.txt</code> / build straight from source with MSBuild.
+            <div id="tab-win" class="install-panel active">
+              <ol>
+                <li><span>Download and extract the entire <code>Vesper-v1.1.5-win-x64.zip</code> folder (don’t run scripts from inside the zip viewer).</span></li>
+                <li><span>For manual fullscreen anytime, double-click <code>Vesper.exe</code>.</span></li>
+                <li><span>To replace Fliqlo as your screensaver (no admin required), run <code>Install-Screensaver.bat</code>.</span></li>
+                <li><span>To remove the screensaver later, run <code>Uninstall-Screensaver.bat</code>.</span></li>
+              </ol>
+              <div class="copy-bar">
+                <span>Vesper.exe --settings</span>
+                <button class="copy-btn" data-copy="Vesper.exe --settings" type="button">Copy</button>
+              </div>
+              <div class="warn-note">
+                <strong>SmartScreen note:</strong> Windows builds are currently unsigned, so Windows may show <em>“Windows protected your PC”</em> on first launch. Click <strong>More info → Run anyway</strong>, or verify against <code>SHA256SUMS.txt</code> / build from source.
+              </div>
+            </div>
+
+            <div id="tab-mac" class="install-panel">
+              <ol>
+                <li><span>Download and extract <code>Vesper-v1.1.5-macOS-universal.zip</code> (Apple Silicon &amp; Intel).</span></li>
+                <li><span>Right-click <code>Install-macOS.command</code> → <strong>Open</strong> to install <code>Vesper.saver</code> and <code>Vesper.app</code>.</span></li>
+                <li><span>Select <strong>Vesper</strong> under <strong>System Settings → Screen Saver</strong> and click <strong>Options…</strong> to customize.</span></li>
+                <li><span>To uninstall later, run <code>Uninstall-macOS.command</code>.</span></li>
+              </ol>
+              <div class="copy-bar">
+                <span>xattr -dr com.apple.quarantine Vesper.saver Vesper.app</span>
+                <button class="copy-btn" data-copy="xattr -dr com.apple.quarantine Vesper.saver Vesper.app" type="button">Copy</button>
+              </div>
+              <div class="warn-note">
+                <strong>Gatekeeper note:</strong> Ad-hoc signed (not notarized with a paid Apple Developer ID); the installer strips the quarantine flag automatically. <em>Cozy Virtual Pet Room, Cozy Studio preset, and optional multi-page layouts are currently Windows v1.1.5; macOS carries the 8 core widgets.</em>
+              </div>
+            </div>
           </div>
-        </div>
 
-        <div id="tab-mac" class="install-panel">
-          <ol>
-            <li>Download and extract <code>Vesper-v1.1.5-macOS-universal.zip</code> (Apple Silicon &amp; Intel).</li>
-            <li>Right-click <code>Install-macOS.command</code> → <strong>Open</strong> to install <code>Vesper.saver</code> and <code>Vesper.app</code>.</li>
-            <li>Choose <strong>Vesper</strong> under <strong>System Settings → Screen Saver</strong> and click <strong>Options…</strong> to customize.</li>
-            <li>To uninstall later, run <code>Uninstall-macOS.command</code>.</li>
-          </ol>
-          <div class="warn-note">
-            <strong>Gatekeeper &amp; permissions note:</strong> The macOS bundle is ad-hoc signed (not notarized with a paid Apple Developer ID). The installer strips the quarantine flag automatically. Visualizer input uses CoreAudio/AVAudioEngine (supports loopback devices like BlackHole or microphone when permitted). <em>Note: Cozy Virtual Pet Room, Cozy Studio preset, and optional multi-page layouts are currently Windows v1.1.5; macOS includes the 8 core widgets.</em>
+          <div class="shortcuts-card">
+            <h3>Keyboard Shortcuts</h3>
+            <div class="sc-item"><span>Exit Vesper</span><span class="kbd">Esc / Dbl-Click</span></div>
+            <div class="sc-item"><span>Customize layout</span><span class="kbd">E</span></div>
+            <div class="sc-item"><span>Cycle themes</span><span class="kbd">T</span></div>
+            <div class="sc-item"><span>Open Settings</span><span class="kbd">S</span></div>
+            <div class="sc-item"><span>Play / Pause media</span><span class="kbd">Space</span></div>
+            <div class="sc-item"><span>Switch pages (Windows)</span><span class="kbd">← / → · 1–9</span></div>
           </div>
-        </div>
-
-        <div class="shortcuts">
-          <div class="sc-item"><span>Exit Vesper</span><span class="kbd">Esc / Dbl-Click</span></div>
-          <div class="sc-item"><span>Customize layout</span><span class="kbd">E</span></div>
-          <div class="sc-item"><span>Cycle themes</span><span class="kbd">T</span></div>
-          <div class="sc-item"><span>Open Settings</span><span class="kbd">S</span></div>
-          <div class="sc-item"><span>Play / Pause</span><span class="kbd">Space</span></div>
-          <div class="sc-item"><span>Switch pages</span><span class="kbd">← / → · 1–9</span></div>
         </div>
       </section>
 
-      <section id="privacy">
-        <h2>Local-first &amp; private</h2>
-        <p class="sec-lead">No accounts, no ads, no telemetry, no analytics. All settings live locally in <code>%APPDATA%\Vesper\settings.json</code> (Windows) or <code>~/Library/Application Support/Vesper/settings.json</code> (macOS). Optional outbound calls are strictly for weather/location lookup (<code>open-meteo.com</code>, <code>nominatim.openstreetmap.org</code>, <code>photon.komoot.io</code>) and optional in-memory synced lyrics (<code>lrclib.net</code>).</p>
+      <section id="privacy" class="reveal" style="padding-top:56px; padding-bottom:74px;">
+        <div class="privacy-box">
+          <div>
+            <div class="sec-kicker" style="margin-bottom:6px;">Local-first &amp; private</div>
+            <h3 style="font-size:20px; font-weight:600; margin-bottom:8px; letter-spacing:-0.02em;">Zero accounts, ads, or telemetry.</h3>
+            <p>All settings stay right on your machine in <code>%APPDATA%\Vesper\settings.json</code> (Windows) or <code>~/Library/Application Support/Vesper/settings.json</code> (macOS). Optional outbound requests only touch weather/location lookup (<code>open-meteo.com</code>, <code>nominatim.openstreetmap.org</code>, <code>photon.komoot.io</code>) and RAM-only synced lyrics (<code>lrclib.net</code>).</p>
+          </div>
+          <div class="priv-badges">
+            <span class="priv-badge">MIT Open Source</span>
+            <span class="priv-badge">No Accounts</span>
+            <span class="priv-badge">Zero Tracking</span>
+          </div>
+        </div>
       </section>
     </main>
 
     <footer>
-      <div>© 2026 Vesper · Released under the MIT License.</div>
-      <div>
-        <a id="footRepo" href="https://github.com" target="_blank" rel="noopener">GitHub</a> ·
+      <div>© 2026 Vesper · Minimal desk display &amp; screensaver under MIT License.</div>
+      <div style="display:flex; gap:18px;">
+        <a id="footRepo" href="https://github.com" target="_blank" rel="noopener">GitHub</a>
         <a id="footReleases" href="https://github.com" target="_blank" rel="noopener">Releases</a>
+        <a href="#top" onclick="window.scrollTo({top:0,behavior:'smooth'});return false;">Back to top ↑</a>
       </div>
     </footer>
   </div>
 
   <script>
     // Optional: set "owner/repo" if you attach a custom domain later.
-    // On *.github.io/<repo>/ this is auto-detected automatically.
     const REPO_OVERRIDE = "";
     const VERSION = "1.1.5";
 
@@ -784,29 +1081,41 @@
     } else {
       const localNote = function(e) {
         e.preventDefault();
-        alert("Once hosted on GitHub Pages, this link points straight to the latest GitHub Release zip.");
+        alert("Once hosted on GitHub Pages, this link downloads the latest GitHub Release zip.");
       };
       document.getElementById("btnWin").addEventListener("click", localNote);
       document.getElementById("btnMac").addEventListener("click", localNote);
       document.getElementById("linkChecksums").addEventListener("click", localNote);
     }
 
+    // Gentle OS awareness: highlight macOS button + tab for Mac visitors
+    const isMac = /Macintosh|Mac OS X/i.test(navigator.userAgent || "");
+    if (isMac) {
+      document.getElementById("btnWin").classList.remove("btn-primary");
+      document.getElementById("btnMac").classList.add("btn-primary");
+      const macTab = document.querySelector('.tab-btn[data-tab="mac"]');
+      if (macTab) macTab.click();
+    }
+
     // Exact 6 built-in themes matching Windows & macOS
     const themes = [
-      { id: "obsidian-warm", name: "Obsidian Warm", bg: "#080809", surface: "#111113", hover: "#19191c", border: "#232220", text: "#e2dcd2", muted: "#8a847b", accent: "#c49b63", dim: "#33281a", card: "#141312", edge: "#2a2622" },
-      { id: "night-red", name: "Night Red", bg: "#060303", surface: "#100808", hover: "#190d0d", border: "#261211", text: "#bf554b", muted: "#75332e", accent: "#d46257", dim: "#331412", card: "#120909", edge: "#2b1513" },
-      { id: "charcoal-slate", name: "Charcoal Slate", bg: "#090b0e", surface: "#11151b", hover: "#181e26", border: "#222a34", text: "#d2d9e0", muted: "#7a8794", accent: "#7e9bb5", dim: "#1e2833", card: "#13171d", edge: "#26303b" },
-      { id: "deep-sage", name: "Deep Sage", bg: "#080b09", surface: "#101512", hover: "#161d19", border: "#202923", text: "#d2dbd4", muted: "#7b8a7f", accent: "#82a68e", dim: "#1f2b23", card: "#121714", edge: "#242e28" },
-      { id: "mono-ink", name: "Mono Ink", bg: "#000000", surface: "#0d0d0d", hover: "#161616", border: "#212121", text: "#c9c9c9", muted: "#6e6e6e", accent: "#a3a3a3", dim: "#242424", card: "#121212", edge: "#252525" },
-      { id: "soft-sepia", name: "Warm Espresso", bg: "#0d0907", surface: "#17110e", hover: "#201813", border: "#2b211b", text: "#dfd1c0", muted: "#8c7a68", accent: "#b88968", dim: "#34251b", card: "#1a130f", edge: "#30251e" }
+      { id: "obsidian-warm", name: "Obsidian Warm", bg: "#080809", surface: "#111113", hover: "#19191c", border: "#232220", strong: "#34322e", text: "#e6dfd5", muted: "#8a847b", accent: "#c49b63", dim: "#2b2216", card: "#141312", edge: "#2a2622" },
+      { id: "night-red", name: "Night Red", bg: "#060303", surface: "#100808", hover: "#190d0d", border: "#261211", strong: "#3a1b19", text: "#c75b51", muted: "#7c3832", accent: "#d8685c", dim: "#2f1311", card: "#120909", edge: "#2b1513" },
+      { id: "charcoal-slate", name: "Charcoal Slate", bg: "#090b0e", surface: "#11151b", hover: "#181e26", border: "#222a34", strong: "#313d4c", text: "#d5dce3", muted: "#7a8794", accent: "#7e9bb5", dim: "#1c2631", card: "#13171d", edge: "#26303b" },
+      { id: "deep-sage", name: "Deep Sage", bg: "#080b09", surface: "#101512", hover: "#161d19", border: "#202923", strong: "#2e3c33", text: "#d5ded7", muted: "#7b8a7f", accent: "#82a68e", dim: "#1d2921", card: "#121714", edge: "#242e28" },
+      { id: "mono-ink", name: "Mono Ink", bg: "#000000", surface: "#0d0d0d", hover: "#161616", border: "#212121", strong: "#333333", text: "#cdcdcd", muted: "#707070", accent: "#a8a8a8", dim: "#212121", card: "#121212", edge: "#252525" },
+      { id: "soft-sepia", name: "Warm Espresso", bg: "#0d0907", surface: "#17110e", hover: "#201813", border: "#2b211b", strong: "#3d2f26", text: "#e2d4c3", muted: "#8c7a68", accent: "#b88968", dim: "#302218", card: "#1a130f", edge: "#30251e" }
     ];
+    let currentTheme = themes[0];
 
     function applyTheme(t) {
+      currentTheme = t;
       const r = document.documentElement.style;
       r.setProperty("--bg", t.bg);
       r.setProperty("--surface", t.surface);
       r.setProperty("--surface-hover", t.hover);
       r.setProperty("--border", t.border);
+      r.setProperty("--border-strong", t.strong);
       r.setProperty("--text", t.text);
       r.setProperty("--muted", t.muted);
       r.setProperty("--accent", t.accent);
@@ -816,11 +1125,13 @@
       document.querySelectorAll(".swatch").forEach(function(el) {
         el.classList.toggle("active", el.dataset.id === t.id);
       });
+      drawPetRoom();
     }
 
     const bar = document.getElementById("themeBar");
     themes.forEach(function(t, idx) {
       const b = document.createElement("button");
+      b.type = "button";
       b.className = "swatch" + (idx === 0 ? " active" : "");
       b.dataset.id = t.id;
       b.innerHTML = '<span class="swatch-dot" style="background:' + t.accent + '"></span>' + t.name;
@@ -843,7 +1154,25 @@
     tickClock();
     setInterval(tickClock, 1000);
 
-    // Live current-month mini calendar
+    // Subtle music progress simulation
+    let previewPlaying = true;
+    let trackSec = 84;
+    const trackTotal = 198;
+    const btnPlay = document.getElementById("btnPreviewPlay");
+    btnPlay.addEventListener("click", function() {
+      previewPlaying = !previewPlaying;
+      btnPlay.textContent = previewPlaying ? "⏸" : "▶";
+    });
+    setInterval(function() {
+      if (!previewPlaying) return;
+      trackSec = (trackSec + 1) % trackTotal;
+      const m = Math.floor(trackSec / 60);
+      const s = String(trackSec % 60).padStart(2, "0");
+      document.getElementById("trkElapsed").textContent = m + ":" + s;
+      document.getElementById("trkFill").style.width = ((trackSec / trackTotal) * 100).toFixed(1) + "%";
+    }, 1000);
+
+    // Live current-month calendar
     (function buildCal() {
       const now = new Date();
       document.getElementById("calTitle").textContent = now.toLocaleDateString(undefined, { month: "long", year: "numeric" }).toUpperCase();
@@ -863,27 +1192,308 @@
       }
     })();
 
-    // Calm animated visualizer preview
-    const visContainer = document.getElementById("visBars");
-    const visEls = [];
-    for (let i = 0; i < 22; i++) {
-      const b = document.createElement("div");
-      b.className = "vis-bar";
-      visContainer.appendChild(b);
-      visEls.push(b);
+    // Interactive Multi-Style Canvas Visualizer (Bars, Radial Ring, Circular Wave)
+    const visCanvas = document.getElementById("visCanvas");
+    const visCtx = visCanvas.getContext("2d");
+    const visModes = ["BARS", "RADIAL RING", "CIRCULAR WAVE"];
+    let visMode = 0;
+    let visPhase = 0;
+    document.getElementById("visCard").addEventListener("click", function() {
+      visMode = (visMode + 1) % visModes.length;
+      document.getElementById("visStyleLabel").textContent = visModes[visMode];
+    });
+
+    function sizeCanvas(c) {
+      const rect = c.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.max(10, Math.round(rect.width * dpr));
+      const h = Math.max(10, Math.round(rect.height * dpr));
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      return { w: rect.width, h: rect.height, dpr: dpr };
     }
-    let phase = 0;
-    function tickVis() {
-      phase += 0.14;
-      for (let i = 0; i < visEls.length; i++) {
-        const env = Math.sin(Math.PI * i / (visEls.length - 1));
-        const h = 10 + (Math.sin(phase + i * 0.48) * 0.5 + 0.5) * 44 * (0.35 + env * 0.65)
-                     + (Math.cos(phase * 1.4 - i * 0.31) * 0.5 + 0.5) * 18;
-        visEls[i].style.height = Math.round(h) + "px";
+
+    function drawVis() {
+      const sz = sizeCanvas(visCanvas);
+      visCtx.setTransform(sz.dpr, 0, 0, sz.dpr, 0, 0);
+      visCtx.clearRect(0, 0, sz.w, sz.h);
+      const energy = previewPlaying ? 1 : 0.25;
+      visPhase += previewPlaying ? 0.055 : 0.015;
+      const accent = currentTheme.accent;
+
+      if (visMode === 0) {
+        const n = 26;
+        const step = sz.w / n;
+        const bw = Math.max(3, step * 0.56);
+        visCtx.fillStyle = accent;
+        for (let i = 0; i < n; i++) {
+          const env = Math.sin(Math.PI * i / (n - 1));
+          const v = (0.14 + (Math.sin(visPhase * 1.4 + i * 0.45) * 0.5 + 0.5) * 0.65 * (0.35 + env * 0.65)
+                   + (Math.cos(visPhase * 2.1 - i * 0.3) * 0.5 + 0.5) * 0.2) * energy;
+          const bh = Math.max(6, v * (sz.h - 14));
+          const x = i * step + (step - bw) / 2;
+          const y = sz.h - bh - 4;
+          visCtx.globalAlpha = 0.45 + v * 0.52;
+          visCtx.beginPath();
+          visCtx.roundRect(x, y, bw, bh, bw / 2);
+          visCtx.fill();
+        }
+        visCtx.globalAlpha = 1;
+      } else if (visMode === 1) {
+        const cx = sz.w / 2, cy = sz.h / 2;
+        const minD = Math.min(sz.w, sz.h);
+        const r = minD * 0.26;
+        visCtx.strokeStyle = accent;
+        visCtx.globalAlpha = 0.28;
+        visCtx.lineWidth = 1.4;
+        visCtx.beginPath(); visCtx.arc(cx, cy, r, 0, Math.PI * 2); visCtx.stroke();
+        const segs = 36;
+        visCtx.lineWidth = 2.2;
+        visCtx.lineCap = "round";
+        for (let i = 0; i < segs; i++) {
+          const a = (i / segs) * Math.PI * 2 + visPhase * 0.2;
+          const v = (0.15 + (Math.sin(visPhase * 2 + i * 0.6) * 0.5 + 0.5) * 0.85) * energy;
+          const len = v * minD * 0.19;
+          visCtx.globalAlpha = 0.4 + v * 0.55;
+          visCtx.beginPath();
+          visCtx.moveTo(cx + Math.cos(a) * (r + 3), cy + Math.sin(a) * (r + 3));
+          visCtx.lineTo(cx + Math.cos(a) * (r + 3 + len), cy + Math.sin(a) * (r + 3 + len));
+          visCtx.stroke();
+        }
+        visCtx.globalAlpha = 1;
+      } else {
+        const cx = sz.w / 2, cy = sz.h / 2;
+        const minD = Math.min(sz.w, sz.h);
+        const baseR = minD * 0.30;
+        const pts = 48;
+        visCtx.strokeStyle = accent;
+        visCtx.lineWidth = 2;
+        visCtx.beginPath();
+        for (let i = 0; i <= pts; i++) {
+          const t = i / pts;
+          const a = t * Math.PI * 2 + visPhase * 0.35;
+          const wave = Math.sin(t * Math.PI * 10 + visPhase * 2.2) * 0.5 + Math.cos(t * Math.PI * 6 - visPhase * 1.4) * 0.5;
+          const r = baseR + wave * minD * 0.08 * energy;
+          const x = cx + Math.cos(a) * r;
+          const y = cy + Math.sin(a) * r;
+          if (i === 0) visCtx.moveTo(x, y); else visCtx.lineTo(x, y);
+        }
+        visCtx.closePath();
+        visCtx.globalAlpha = 0.14; visCtx.fillStyle = accent; visCtx.fill();
+        visCtx.globalAlpha = 0.88; visCtx.stroke();
+        visCtx.globalAlpha = 1;
       }
     }
-    tickVis();
-    setInterval(tickVis, 95);
+
+    // Miniature Cozy Pet Room with interactive 24h Sky Window
+    const petCanvas = document.getElementById("petRoomCanvas");
+    const petCtx = petCanvas.getContext("2d");
+    const nowH = new Date().getHours() + new Date().getMinutes() / 60;
+    let previewHour = nowH;
+
+    function lerpRGB(a, b, t) {
+      return [
+        Math.round(a[0] + (b[0] - a[0]) * t),
+        Math.round(a[1] + (b[1] - a[1]) * t),
+        Math.round(a[2] + (b[2] - a[2]) * t)
+      ];
+    }
+    function rgb(c, a) {
+      return a !== undefined ? "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")" : "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
+    }
+    function sampleSky(h) {
+      const ks = [0, 4.5, 5.75, 6.75, 9, 13, 16, 17.75, 19, 20.5, 24];
+      const tops = [[9,12,22],[14,17,30],[42,36,58],[64,72,98],[54,82,114],[60,92,122],[68,86,110],[68,52,70],[32,32,54],[12,15,26],[9,12,22]];
+      const bots = [[20,24,36],[32,30,46],[108,78,86],[186,124,88],[126,148,164],[142,158,168],[168,140,112],[184,106,78],[82,62,86],[26,28,42],[20,24,36]];
+      const sVis = [0,0,0.15,0.9,1,1,1,0.9,0.1,0,0];
+      const mVis = [1,0.95,0.25,0,0,0,0,0.05,0.65,1,1];
+      const stVis= [1,0.9,0.25,0,0,0,0,0,0.45,0.95,1];
+      let seg = 0;
+      const hh = ((h % 24) + 24) % 24;
+      for (let i = 0; i < ks.length - 1; i++) if (hh >= ks[i] && hh <= ks[i + 1]) { seg = i; break; }
+      const t = (hh - ks[seg]) / Math.max(0.001, ks[seg + 1] - ks[seg]);
+      return {
+        top: lerpRGB(tops[seg], tops[seg + 1], t),
+        bot: lerpRGB(bots[seg], bots[seg + 1], t),
+        sun: sVis[seg] + (sVis[seg + 1] - sVis[seg]) * t,
+        moon: mVis[seg] + (mVis[seg + 1] - mVis[seg]) * t,
+        star: stVis[seg] + (stVis[seg + 1] - stVis[seg]) * t
+      };
+    }
+
+    function drawPetRoom() {
+      const sz = sizeCanvas(petCanvas);
+      const w = sz.w, h = sz.h;
+      petCtx.setTransform(sz.dpr, 0, 0, sz.dpr, 0, 0);
+      petCtx.clearRect(0, 0, w, h);
+
+      // Room wall & floorboards
+      petCtx.fillStyle = currentTheme.surface;
+      petCtx.fillRect(0, 0, w, h);
+      const floorY = h * 0.72;
+      petCtx.fillStyle = currentTheme.bg;
+      petCtx.fillRect(0, floorY, w, h - floorY);
+      petCtx.strokeStyle = currentTheme.border;
+      petCtx.lineWidth = 1;
+      petCtx.beginPath(); petCtx.moveTo(0, floorY); petCtx.lineTo(w, floorY); petCtx.stroke();
+
+      // Window frame & 24h sky
+      const wx = w * 0.25, wy = h * 0.16, ww = w * 0.36, wh = h * 0.44;
+      const sky = sampleSky(previewHour);
+      petCtx.save();
+      petCtx.beginPath(); petCtx.roundRect(wx, wy, ww, wh, 5); petCtx.clip();
+      const grad = petCtx.createLinearGradient(0, wy, 0, wy + wh);
+      grad.addColorStop(0, rgb(sky.top));
+      grad.addColorStop(1, rgb(sky.bot));
+      petCtx.fillStyle = grad;
+      petCtx.fillRect(wx, wy, ww, wh);
+
+      if (sky.star > 0.05) {
+        for (let i = 0; i < 12; i++) {
+          const sx = wx + ((i * 67) % 95) / 100 * ww;
+          const sy = wy + ((i * 41) % 62) / 100 * wh;
+          const tw = 0.4 + 0.6 * (Math.sin(visPhase * 0.8 + i * 2) * 0.5 + 0.5);
+          petCtx.fillStyle = "rgba(225,218,204," + (tw * sky.star * 0.75).toFixed(2) + ")";
+          petCtx.beginPath(); petCtx.arc(sx, sy, 1.2, 0, Math.PI * 2); petCtx.fill();
+        }
+      }
+      if (sky.sun > 0.05) {
+        const sp = Math.max(0, Math.min(1, (previewHour - 5.75) / 13));
+        const sx = wx + ww * (0.15 + sp * 0.70);
+        const sy = wy + wh * (0.74 - Math.sin(sp * Math.PI) * 0.48);
+        const rg = petCtx.createRadialGradient(sx, sy, 2, sx, sy, 22);
+        rg.addColorStop(0, "rgba(236,198,136," + (0.65 * sky.sun).toFixed(2) + ")");
+        rg.addColorStop(1, "rgba(236,198,136,0)");
+        petCtx.fillStyle = rg;
+        petCtx.beginPath(); petCtx.arc(sx, sy, 22, 0, Math.PI * 2); petCtx.fill();
+        petCtx.fillStyle = "rgba(238,214,166," + (0.95 * sky.sun).toFixed(2) + ")";
+        petCtx.beginPath(); petCtx.arc(sx, sy, 7.5, 0, Math.PI * 2); petCtx.fill();
+      }
+      if (sky.moon > 0.05) {
+        const mH = previewHour >= 18 ? previewHour - 18.5 : previewHour + 5.5;
+        const mp = Math.max(0, Math.min(1, mH / 11.5));
+        const mx = wx + ww * (0.2 + mp * 0.6);
+        const my = wy + wh * (0.58 - Math.sin(mp * Math.PI) * 0.36);
+        petCtx.globalAlpha = sky.moon;
+        petCtx.fillStyle = "#d4cec2";
+        petCtx.beginPath(); petCtx.arc(mx, my, 6.5, 0, Math.PI * 2); petCtx.fill();
+        const tMask = Math.max(0, Math.min(1, (my - wy) / wh));
+        petCtx.fillStyle = rgb(lerpRGB(sky.top, sky.bot, tMask));
+        petCtx.beginPath(); petCtx.arc(mx + 2.8, my - 1.2, 5.8, 0, Math.PI * 2); petCtx.fill();
+        petCtx.globalAlpha = 1;
+      }
+
+      // Hills silhouette + mullion + side curtains
+      petCtx.fillStyle = "rgba(8,10,16,0.62)";
+      petCtx.beginPath();
+      petCtx.moveTo(wx, wy + wh);
+      petCtx.lineTo(wx, wy + wh * 0.78);
+      petCtx.quadraticCurveTo(wx + ww * 0.32, wy + wh * 0.64, wx + ww * 0.64, wy + wh * 0.79);
+      petCtx.quadraticCurveTo(wx + ww * 0.85, wy + wh * 0.70, wx + ww, wy + wh * 0.82);
+      petCtx.lineTo(wx + ww, wy + wh);
+      petCtx.closePath(); petCtx.fill();
+
+      petCtx.strokeStyle = currentTheme.edge; petCtx.lineWidth = 2;
+      petCtx.beginPath();
+      petCtx.moveTo(wx + ww / 2, wy); petCtx.lineTo(wx + ww / 2, wy + wh);
+      petCtx.moveTo(wx, wy + wh / 2); petCtx.lineTo(wx + ww, wy + wh / 2);
+      petCtx.stroke();
+
+      petCtx.fillStyle = currentTheme.dim;
+      petCtx.fillRect(wx, wy, ww * 0.14, wh);
+      petCtx.fillRect(wx + ww * 0.86, wy, ww * 0.14, wh);
+      petCtx.restore();
+
+      petCtx.strokeStyle = currentTheme.border; petCtx.lineWidth = 1.6;
+      petCtx.beginPath(); petCtx.roundRect(wx - 2, wy - 2, ww + 4, wh + 4, 6); petCtx.stroke();
+
+      // Ambient window light beam
+      const beamAlpha = sky.sun > 0.3 ? 0.12 : 0.045;
+      const beamGrad = petCtx.createLinearGradient(0, wy, 0, h * 0.92);
+      beamGrad.addColorStop(0, rgb(sky.bot, beamAlpha));
+      beamGrad.addColorStop(1, "rgba(0,0,0,0)");
+      petCtx.fillStyle = beamGrad;
+      petCtx.beginPath();
+      petCtx.moveTo(wx + ww * 0.14, wy);
+      petCtx.lineTo(wx + ww * 0.86, wy);
+      petCtx.lineTo(wx + ww * 1.15, h * 0.94);
+      petCtx.lineTo(wx - ww * 0.04, h * 0.94);
+      petCtx.closePath(); petCtx.fill();
+
+      // Rug + arched wooden door + tiny floor lamp + calm companion silhouette
+      petCtx.fillStyle = currentTheme.dim;
+      petCtx.strokeStyle = currentTheme.accent;
+      petCtx.globalAlpha = 0.72;
+      petCtx.beginPath(); petCtx.ellipse(w * 0.43, floorY + h * 0.11, w * 0.18, h * 0.07, 0, 0, Math.PI * 2); petCtx.fill();
+      petCtx.lineWidth = 1; petCtx.setLineDash([3, 3]);
+      petCtx.beginPath(); petCtx.ellipse(w * 0.43, floorY + h * 0.11, w * 0.15, h * 0.052, 0, 0, Math.PI * 2); petCtx.stroke();
+      petCtx.setLineDash([]); petCtx.globalAlpha = 1;
+
+      // Arched pet doorway on right
+      const dx = w * 0.86, dy = floorY - 30, dw = 22, dh = 31;
+      petCtx.fillStyle = "#040406"; petCtx.strokeStyle = currentTheme.edge; petCtx.lineWidth = 1.4;
+      petCtx.beginPath();
+      petCtx.moveTo(dx, dy + dh); petCtx.lineTo(dx, dy + 11);
+      petCtx.quadraticCurveTo(dx, dy, dx + dw / 2, dy);
+      petCtx.quadraticCurveTo(dx + dw, dy, dx + dw, dy + 11);
+      petCtx.lineTo(dx + dw, dy + dh); petCtx.closePath(); petCtx.fill(); petCtx.stroke();
+
+      // Floor lamp
+      const lx = w * 0.75;
+      petCtx.strokeStyle = currentTheme.muted; petCtx.lineWidth = 1.6;
+      petCtx.beginPath(); petCtx.moveTo(lx, floorY + 8); petCtx.lineTo(lx, floorY - 40); petCtx.stroke();
+      const lg = petCtx.createRadialGradient(lx, floorY - 32, 2, lx, floorY - 26, 36);
+      lg.addColorStop(0, "rgba(226,182,118,0.22)"); lg.addColorStop(1, "rgba(226,182,118,0)");
+      petCtx.fillStyle = lg; petCtx.beginPath(); petCtx.arc(lx, floorY - 26, 36, 0, Math.PI * 2); petCtx.fill();
+      petCtx.fillStyle = currentTheme.accent;
+      petCtx.beginPath(); petCtx.moveTo(lx - 8, floorY - 40); petCtx.lineTo(lx + 8, floorY - 40); petCtx.lineTo(lx + 11, floorY - 31); petCtx.lineTo(lx - 11, floorY - 31); petCtx.closePath(); petCtx.fill();
+
+      // Cozy sleeping storybook cat/dog loaf + gentle breathing bob
+      const px = w * 0.43, py = floorY + h * 0.085;
+      const br = Math.sin(visPhase * 0.9) * 1.1;
+      petCtx.fillStyle = currentTheme.accent;
+      petCtx.globalAlpha = 0.25;
+      petCtx.beginPath(); petCtx.ellipse(px, py + 3, 18, 4, 0, 0, Math.PI * 2); petCtx.fill();
+      petCtx.globalAlpha = 1;
+      petCtx.fillStyle = currentTheme.text;
+      petCtx.beginPath(); petCtx.ellipse(px, py - 4 - br * 0.4, 15, 8.5 + br * 0.4, 0, 0, Math.PI * 2); petCtx.fill();
+      petCtx.beginPath(); petCtx.arc(px + 10, py - 9 - br * 0.3, 6.8, 0, Math.PI * 2); petCtx.fill();
+      // Little ears
+      petCtx.beginPath(); petCtx.moveTo(px + 6, py - 14); petCtx.lineTo(px + 4, py - 21); petCtx.lineTo(px + 10, py - 15); petCtx.fill();
+      petCtx.beginPath(); petCtx.moveTo(px + 11, py - 15); petCtx.lineTo(px + 15, py - 21); petCtx.lineTo(px + 16, py - 13); petCtx.fill();
+      // Tail curl
+      petCtx.strokeStyle = currentTheme.text; petCtx.lineWidth = 3.2; petCtx.lineCap = "round";
+      petCtx.beginPath();
+      petCtx.moveTo(px - 13, py - 4);
+      petCtx.quadraticCurveTo(px - 22, py - 14 + Math.sin(visPhase * 0.7) * 3, px - 16, py - 20);
+      petCtx.stroke();
+      // Tiny bouncing tennis ball beside rug
+      petCtx.fillStyle = currentTheme.accent;
+      petCtx.beginPath(); petCtx.arc(px + 42, py + 1, 5.2, 0, Math.PI * 2); petCtx.fill();
+    }
+
+    document.querySelectorAll(".sky-pill").forEach(function(btn) {
+      btn.addEventListener("click", function() {
+        previewHour = parseFloat(btn.dataset.hour);
+        document.querySelectorAll(".sky-pill").forEach(function(b) { b.classList.toggle("active", b === btn); });
+        drawPetRoom();
+      });
+    });
+
+    function animate() {
+      drawVis();
+      drawPetRoom();
+      requestAnimationFrame(animate);
+    }
+    requestAnimationFrame(animate);
+
+    // Subtle cursor spotlight inside bento cards
+    document.querySelectorAll(".b-card").forEach(function(card) {
+      card.addEventListener("pointermove", function(e) {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty("--mx", (e.clientX - r.left) + "px");
+        card.style.setProperty("--my", (e.clientY - r.top) + "px");
+      });
+    });
 
     // Install tabs
     document.querySelectorAll(".tab-btn").forEach(function(btn) {
@@ -894,6 +1504,32 @@
         document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
       });
     });
+
+    // One-click copy buttons
+    document.querySelectorAll(".copy-btn").forEach(function(btn) {
+      btn.addEventListener("click", function() {
+        const text = btn.dataset.copy;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function() {
+            const old = btn.textContent;
+            btn.textContent = "Copied";
+            setTimeout(function() { btn.textContent = old; }, 1400);
+          });
+        }
+      });
+    });
+
+    // Gentle scroll reveals
+    if ("IntersectionObserver" in window) {
+      const obs = new IntersectionObserver(function(entries) {
+        entries.forEach(function(en) {
+          if (en.isIntersecting) { en.target.classList.add("in"); obs.unobserve(en.target); }
+        });
+      }, { threshold: 0.12 });
+      document.querySelectorAll(".reveal").forEach(function(el) { obs.observe(el); });
+    } else {
+      document.querySelectorAll(".reveal").forEach(function(el) { el.classList.add("in"); });
+    }
   </script>
 </body>
 </html>
