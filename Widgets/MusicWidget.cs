@@ -248,6 +248,69 @@ namespace Vesper.Widgets
             return b;
         }
 
+        public bool PetIsPlayButtonPopped { get; private set; }
+
+        public bool PetTryNibbleLyrics(out Point relCenter)
+        {
+            return NibbleElementTemporarily(_btnLyrics, 18.0, this, out relCenter);
+        }
+
+        public bool PetTryGetProgressLine(out Rect relRect)
+        {
+            relRect = Rect.Empty;
+            if (_progressTrack == null || !_progressTrack.IsVisible || _progressTrack.ActualWidth < 30) return false;
+            try
+            {
+                Point tl = _progressTrack.TranslatePoint(new Point(0, 0), this);
+                relRect = new Rect(tl.X, tl.Y, _progressTrack.ActualWidth, Math.Max(4.0, _progressTrack.ActualHeight));
+                return true;
+            }
+            catch { return false; }
+        }
+
+        public bool PetTryGetPlayButtonRect(out Point relCenter, out double diameter, out bool isPlaying)
+        {
+            relCenter = new Point(0, 0);
+            diameter = 40;
+            isPlaying = (_lastSnap != null && _lastSnap.IsPlaying);
+            if (PetIsPlayButtonPopped || _btnPlay == null || !_btnPlay.IsVisible || _btnPlay.Opacity < 0.8) return false;
+            try
+            {
+                Point tl = _btnPlay.TranslatePoint(new Point(0, 0), this);
+                diameter = Math.Max(28, _btnPlay.ActualWidth);
+                relCenter = new Point(tl.X + _btnPlay.ActualWidth * 0.5, tl.Y + _btnPlay.ActualHeight * 0.5);
+                return true;
+            }
+            catch { return false; }
+        }
+
+        public bool PetTryPopPlayButton(out Point relCenter, out double diameter, out bool isPlaying)
+        {
+            relCenter = new Point(0, 0);
+            diameter = 40;
+            isPlaying = (_lastSnap != null && _lastSnap.IsPlaying);
+            if (PetIsPlayButtonPopped || _btnPlay == null || !_btnPlay.IsVisible || _btnPlay.Opacity < 0.8) return false;
+            try
+            {
+                Point tl = _btnPlay.TranslatePoint(new Point(0, 0), this);
+                diameter = Math.Max(28, _btnPlay.ActualWidth);
+                relCenter = new Point(tl.X + _btnPlay.ActualWidth * 0.5, tl.Y + _btnPlay.ActualHeight * 0.5);
+                PetIsPlayButtonPopped = true;
+                _btnPlay.IsHitTestVisible = false;
+                _btnPlay.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0.18, TimeSpan.FromMilliseconds(120)));
+                return true;
+            }
+            catch { return false; }
+        }
+
+        public void PetRestorePlayButton()
+        {
+            if (!PetIsPlayButtonPopped || _btnPlay == null) return;
+            PetIsPlayButtonPopped = false;
+            _btnPlay.IsHitTestVisible = true;
+            _btnPlay.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(1.0, TimeSpan.FromMilliseconds(260)));
+        }
+
         private void ApplyLyricsToggleVisual()
         {
             if (_btnLyrics == null) return;

@@ -1,4 +1,4 @@
-Vesper for Windows - v1.1.0 (x64)
+Vesper for Windows - v1.1.5 (x64)
 ===================================
 
 Minimal, low-glare StandBy Mode desk display & Windows screensaver
@@ -6,6 +6,7 @@ inspired by iPhone StandBy and Fliqlo.
 
 QUICK START
 -----------
+- First extract the entire zip folder (do not run scripts inside the zip viewer).
 - Manual mode:
     Double-click Vesper.exe
 

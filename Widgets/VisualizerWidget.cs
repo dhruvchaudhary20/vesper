@@ -66,7 +66,7 @@ namespace Vesper.Widgets
             Content = root;
         }
 
-        private void CycleStyle()
+        public void CycleStyle()
         {
             VisualizerStyle[] all = (VisualizerStyle[])Enum.GetValues(typeof(VisualizerStyle));
             VisualizerStyle cur = Settings.GetVisualizerStyle();
@@ -76,6 +76,22 @@ namespace Vesper.Widgets
             ApplyThemeAndSettings();
             if (_saveSettingsCallback != null) _saveSettingsCallback();
         }
+
+        public void GetPetSurfaceSnapshot(out VisualizerStyle style, out float[] bands, out float level, out double phase, out bool mirror)
+        {
+            style = Settings.GetVisualizerStyle();
+            bands = _bands;
+            level = _level;
+            phase = _phase;
+            mirror = Settings.VisualizerMirror;
+        }
+
+        public void AddPetSpinBoost(double amount)
+        {
+            _petSpinVel = Math.Max(-0.45, Math.Min(0.45, _petSpinVel + amount));
+        }
+
+        private double _petSpinVel;
 
         protected override void ApplyThemeAndSettings()
         {
@@ -116,7 +132,8 @@ namespace Vesper.Widgets
                 Settings.VisualizerAutoGain,
                 Settings.VisualizerIdleBreathe,
                 out _level);
-            _phase += 0.035 + _level * 0.065;
+            _phase += 0.035 + _level * 0.065 + _petSpinVel;
+            _petSpinVel *= 0.92;
             _canvas.InvalidateVisual();
         }
 

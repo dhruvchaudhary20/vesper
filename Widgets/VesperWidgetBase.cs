@@ -111,6 +111,35 @@ namespace Vesper.Widgets
             return false;
         }
 
+        protected static bool NibbleElementTemporarily(FrameworkElement el, double restoreSeconds, FrameworkElement relativeTo, out Point relCenter)
+        {
+            relCenter = new Point(0, 0);
+            if (el == null || !el.IsVisible || el.Opacity < 0.85) return false;
+            try
+            {
+                if (relativeTo != null && el.ActualWidth > 1 && el.ActualHeight > 1)
+                {
+                    Point topLeft = el.TranslatePoint(new Point(0, 0), relativeTo);
+                    relCenter = new Point(topLeft.X + el.ActualWidth * 0.5, topLeft.Y + el.ActualHeight * 0.5);
+                }
+            }
+            catch { }
+
+            el.IsHitTestVisible = false;
+            el.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0.0, TimeSpan.FromMilliseconds(220)));
+
+            System.Windows.Threading.DispatcherTimer restore = new System.Windows.Threading.DispatcherTimer();
+            restore.Interval = TimeSpan.FromSeconds(Math.Max(6.0, restoreSeconds));
+            restore.Tick += delegate
+            {
+                restore.Stop();
+                el.IsHitTestVisible = true;
+                el.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(1.0, TimeSpan.FromMilliseconds(520)));
+            };
+            restore.Start();
+            return true;
+        }
+
         protected static Brush WithAlpha(Color c, byte alpha)
         {
             SolidColorBrush b = new SolidColorBrush(Color.FromArgb(alpha, c.R, c.G, c.B));

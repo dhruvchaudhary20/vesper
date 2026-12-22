@@ -24,18 +24,25 @@ namespace Vesper.Widgets
             Stretching,
             Sniffing,
             Curious,
-            MusicVibing
+            MusicVibing,
+            Kneading,
+            WalkingToGate
         }
 
         private sealed class Particle
         {
             public double X, Y, Vx, Vy, Life, MaxLife, Size;
-            public string Kind; // "heart", "z", "note", "crumb", "ripple", "spark", "drop", "dust", "q", "mist"
+            public string Kind;
         }
 
         private sealed class WeatherDrop
         {
             public double X, Y, Speed, Len;
+        }
+
+        private sealed class GlassBead
+        {
+            public double X, Y, Speed, Size;
         }
 
         private sealed class DustMote
@@ -53,46 +60,61 @@ namespace Vesper.Widgets
         private readonly Border _careDock;
         private readonly StackPanel _careButtonsPanel;
 
-        // Simulation state (normalized room coordinates: 0..1)
+        private readonly PetRigState _rig = new PetRigState();
+
+        // Simulation state (normalized room coords)
         private PetActivity _activity = PetActivity.Idle;
         private PetSpecies _lastSpecies = (PetSpecies)(-1);
-        private double _petX = 0.44;
-        private double _targetX = 0.44;
+        private double _petX = 0.43;
+        private double _targetX = 0.43;
         private double _petAnchorYNorm = 0.78;
-        private int _catPerchTier; // -1 = floor, 0 = lower cubby, 1 = mid shelf, 2 = top perch
+        private int _catPerchTier = -1; // -1 floor, 0 cubby, 1 mid shelf, 2 top perch
         private int _targetCatTier = -1;
         private bool _birdOnSwing;
+        // Bird room-wide random flying & gliding state
+        private bool _birdRoomFlying;
+        private double _birdFlyTargetX = 0.5;
+        private double _birdFlyTargetY = 0.35;
+        private double _birdFlyY = 0.42;
+        private double _birdFlyVx;
+        private double _birdFlyVy;
+        private double _birdGlideCycle;
+        private double _toySquash;
         private bool _facingRight = true;
         private double _animTime;
         private double _activityTimer = 3.2;
         private double _blinkTimer = 3.0;
         private bool _isBlinking;
-        private double _earTwitchTimer = 4.2;
-        private double _earTwitch;
+        private double _earTwitchTimer = 4.0;
+        private double _earTwitchPulse;
         private double _happyWiggle;
         private double _curtainAnim = 1.0;
+        private double _gateAnim;
         private double _cordPullBounce;
         private double _pomSwingVel;
         private double _pomSwingPos;
         private double _birdSwingPos;
         private double _birdSwingVel;
         private double _landingSquash;
+        private double _cushionIndent;
         private double _zoomieBurst;
         private double _eatSipTick;
         private double _popcornY;
         private double _popcornVy;
-        private double _headTilt;
         private double _lastCursorNormX = 0.5;
         private double _lastCursorNormY = 0.5;
+        private double _exitFade = 1.0;
+        private double _prevPetXNorm = 0.43;
 
-        // Gravity / vertical offset (in DIPs, negative = lifted above surface)
+        // Gravity / drag offset (DIPs)
         private double _petYOffset;
         private double _petVy;
         private bool _petInAir;
 
-        // Drag & drop state
+        // Drag & drop
         private bool _pointerDownOnPet;
         private bool _isDraggingPet;
+        private bool _forwardedExternalDrag;
         private bool _isDraggingToy;
         private bool _isDraggingCord;
         private Point _pointerDownPos;
@@ -100,33 +122,34 @@ namespace Vesper.Widgets
         private double _dragVelX;
         private double _dragVelY;
 
-        // Persistent resting toy in the room
+        // Persistent resting toy in room
         private bool _toyVisible = true;
-        private double _toyX = 0.51;
-        private double _toyY = 0.78; // normalized Y (adjusted to floor on render)
+        private double _toyX = 0.49;
+        private double _toyY = 0.78;
         private double _toyVx;
         private double _toyVy;
         private double _toySpin;
         private bool _toyBouncing;
+        private int _toyBounceCount;
+        private DateTime _lastTickUtc = DateTime.UtcNow;
 
-        // Audio / music reactivity
+        // Audio reactivity
         private bool _musicIsPlaying;
         private float _audioLevel;
-        private float _audioBass;
         private float _smoothBass;
+        private float _prevBass;
         private double _musicEnergy;
         private double _beatPulse;
-        private float _prevBass;
 
-        // External environment
         private WeatherData _weather = new WeatherData();
         private double _lastSaveTick;
         private double _lastDecayTick;
         private bool _isHovered;
 
-        // Interactive hit rectangles (updated each render, in DIPs)
+        // Interactive hit rectangles (DIPs)
         private Rect _hitWindow;
         private Rect _hitCord;
+        private Rect _hitGate;
         private Rect _hitLamp;
         private Rect _hitPlant;
         private Rect _hitCan;
@@ -139,8 +162,19 @@ namespace Vesper.Widgets
 
         private readonly List<Particle> _particles = new List<Particle>();
         private readonly List<WeatherDrop> _drops = new List<WeatherDrop>();
+        private readonly List<GlassBead> _beads = new List<GlassBead>();
         private readonly List<DustMote> _motes = new List<DustMote>();
         private readonly Random _rng = new Random();
+
+        public bool IsPetOutside { get; private set; }
+        public double GateNormY { get { return 0.71; } }
+
+        public event Action<PetSpecies, double> PetRequestedExit;
+        public event Action<Point> PetDragHandoffStart;
+        public event Action<Point> PetDragHandoffMove;
+        public event Action<Point> PetDragHandoffEnd;
+        public event Action CallHomeRequested;
+        public event Action GateToggled;
 
         public override WidgetKind Kind { get { return WidgetKind.Pet; } }
         public override string DisplayTitle { get { return "Pet Room"; } }
@@ -150,7 +184,7 @@ namespace Vesper.Widgets
             _audio = audio;
             _saveSettingsCallback = saveSettingsCallback;
 
-            for (int i = 0; i < 28; i++)
+            for (int i = 0; i < 30; i++)
             {
                 _drops.Add(new WeatherDrop
                 {
@@ -160,19 +194,31 @@ namespace Vesper.Widgets
                     Len = 0.03 + _rng.NextDouble() * 0.035
                 });
             }
-            for (int i = 0; i < 18; i++)
+            for (int i = 0; i < 14; i++)
+            {
+                _beads.Add(new GlassBead
+                {
+                    X = _rng.NextDouble(),
+                    Y = _rng.NextDouble(),
+                    Speed = 0.015 + _rng.NextDouble() * 0.035,
+                    Size = 1.2 + _rng.NextDouble() * 1.4
+                });
+            }
+            for (int i = 0; i < 20; i++)
             {
                 _motes.Add(new DustMote
                 {
                     X = _rng.NextDouble(),
                     Y = _rng.NextDouble(),
                     Phase = _rng.NextDouble() * Math.PI * 2.0,
-                    Radius = 1.0 + _rng.NextDouble() * 1.5,
-                    Speed = 0.015 + _rng.NextDouble() * 0.02
+                    Radius = 0.9 + _rng.NextDouble() * 1.5,
+                    Speed = 0.012 + _rng.NextDouble() * 0.018
                 });
             }
 
             _scene = new PetSceneCanvas(this);
+            _scene.ClipToBounds = true;
+            _root.ClipToBounds = true;
             _scene.MouseLeftButtonDown += OnSceneMouseDown;
             _scene.MouseMove += OnSceneMouseMove;
             _scene.MouseLeftButtonUp += OnSceneMouseUp;
@@ -210,7 +256,7 @@ namespace Vesper.Widgets
             _hudTop.Child = topStack;
             _root.Children.Add(_hudTop);
 
-            // Bottom floating care dock (whisper-quiet, fades in on hover or always visible)
+            // Bottom floating care dock
             _careDock = new Border
             {
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -223,10 +269,7 @@ namespace Vesper.Widgets
                 Opacity = 0.0,
                 Tag = "interactive"
             };
-            _careButtonsPanel = new StackPanel
-            {
-                Orientation = Orientation.Horizontal
-            };
+            _careButtonsPanel = new StackPanel { Orientation = Orientation.Horizontal };
             _careDock.Child = _careButtonsPanel;
             _root.Children.Add(_careDock);
 
@@ -251,6 +294,67 @@ namespace Vesper.Widgets
             }
         }
 
+        public void SetPetOutside(bool outside)
+        {
+            IsPetOutside = outside;
+            if (!outside)
+            {
+                _petX = 0.87;
+                _targetX = 0.56;
+                _exitFade = 1.0;
+                _facingRight = false;
+                _birdOnSwing = false;
+                _petYOffset = 0;
+                _petInAir = false;
+                _activity = PetActivity.Walking;
+                _activityTimer = 3.2;
+                _rig.TailInitialized = false;
+            }
+            RebuildCareDock();
+            RefreshTopHud();
+            _scene.InvalidateVisual();
+        }
+
+        public void TriggerReturnEnterAt(double normX)
+        {
+            IsPetOutside = false;
+            _petX = Math.Max(0.08, Math.Min(0.92, normX));
+            _targetX = _petX;
+            _prevPetXNorm = _petX;
+            _exitFade = 1.0;
+            _catPerchTier = -1;
+            _targetCatTier = -1;
+            _birdOnSwing = false;
+            _petYOffset = 0;
+            _petInAir = false;
+            _activity = PetActivity.Idle;
+            _activityTimer = 3.2;
+            _rig.TailInitialized = false;
+            RebuildCareDock();
+            RefreshTopHud();
+            _scene.InvalidateVisual();
+        }
+
+        public void TriggerReturnEnter()
+        {
+            IsPetOutside = false;
+            _petX = 0.90;
+            _targetX = 0.52;
+            _exitFade = 1.0;
+            _facingRight = false;
+            _catPerchTier = -1;
+            _targetCatTier = -1;
+            _birdOnSwing = false;
+            _petYOffset = 0;
+            _petInAir = false;
+            _activity = PetActivity.Walking;
+            _activityTimer = 3.5;
+            _rig.TailInitialized = false;
+            RebuildCareDock();
+            RefreshTopHud();
+            _scene.InvalidateVisual();
+        }
+
         protected override void ApplyThemeAndSettings()
         {
             ApplyOfflineDecay();
@@ -258,23 +362,27 @@ namespace Vesper.Widgets
             if (_lastSpecies != sp)
             {
                 _lastSpecies = sp;
-                double homeX = (sp == PetSpecies.Bird) ? 0.175 : 0.44;
+                double homeX = (sp == PetSpecies.Bird) ? 0.165 : 0.43;
                 _petX = homeX;
                 _targetX = homeX;
+                _prevPetXNorm = homeX;
                 _catPerchTier = -1;
                 _targetCatTier = -1;
                 _birdOnSwing = false;
                 _petYOffset = 0;
                 _petVy = 0;
                 _petInAir = false;
+                _exitFade = 1.0;
                 _activity = PetActivity.Idle;
                 _activityTimer = 3.0 + _rng.NextDouble() * 2.0;
-                _toyX = (sp == PetSpecies.Bird) ? 0.175 : 0.51;
+                _toyX = (sp == PetSpecies.Bird) ? 0.165 : 0.49;
                 _toyY = 0.78;
                 _toyBouncing = false;
                 _toyVisible = (sp != PetSpecies.Bird);
+                _rig.TailInitialized = false;
             }
             _curtainAnim = State.CurtainOpen ? 1.0 : 0.0;
+            _gateAnim = State.GateOpen ? 1.0 : 0.0;
             RebuildCareDock();
             RefreshTopHud();
             UpdateDockVisibility();
@@ -294,8 +402,12 @@ namespace Vesper.Widgets
             AddCareButton("Fill Food", TriggerFillFood);
             AddCareButton("Fill Water", TriggerFillWater);
             AddCareButton(State.GetSpecies() == PetSpecies.Bird ? "Swing" : "Toss Toy", TriggerTossToy);
-            AddCareButton(_activity == PetActivity.Sleeping ? "Wake" : "Sleep", TriggerToggleSleep);
-            AddCareButton(State.CurtainOpen ? "Close" : "Sunlight", TriggerToggleCurtain);
+            if (IsPetOutside)
+                AddCareButton("Call Home", delegate { if (CallHomeRequested != null) CallHomeRequested(); });
+            else
+                AddCareButton(_activity == PetActivity.Sleeping ? "Wake" : "Sleep", TriggerToggleSleep);
+            AddCareButton(State.CurtainOpen ? "Close Curtain" : "Sunlight", TriggerToggleCurtain);
+            AddCareButton(State.GateOpen ? "Close Gate" : "Open Gate", TriggerToggleGate);
             AddCareButton(State.LampOn ? "Lamp Off" : "Lamp", TriggerToggleLamp);
         }
 
@@ -304,8 +416,8 @@ namespace Vesper.Widgets
             Border b = new Border
             {
                 CornerRadius = new CornerRadius(12),
-                Padding = new Thickness(11, 5, 12, 5),
-                Margin = new Thickness(2, 0, 2, 0),
+                Padding = new Thickness(9, 5, 10, 5),
+                Margin = new Thickness(1.5, 0, 1.5, 0),
                 UseLayoutRounding = true,
                 Cursor = Cursors.Hand,
                 Tag = "interactive",
@@ -314,7 +426,7 @@ namespace Vesper.Widgets
             TextBlock tb = new TextBlock
             {
                 Text = label,
-                FontSize = 10.5,
+                FontSize = 10,
                 FontFamily = new FontFamily("Segoe UI"),
                 FontWeight = FontWeights.SemiBold,
                 TextWrapping = TextWrapping.NoWrap,
@@ -353,8 +465,9 @@ namespace Vesper.Widgets
             _careDock.BorderBrush = Theme.BorderBrush;
 
             string nm = string.IsNullOrWhiteSpace(st.Name) ? "Mochi" : st.Name.ToUpperInvariant();
+            string statusTag = IsPetOutside ? "  ·  ROAMING" : ("  ·  DAY " + st.GetDaysTogether());
             _petNameLabel.Foreground = Theme.TextPrimaryBrush;
-            _petNameLabel.Text = nm + "  ·  " + PetState.FormatSpeciesName(st.GetSpecies()).ToUpperInvariant() + "  ·  DAY " + st.GetDaysTogether();
+            _petNameLabel.Text = nm + "  ·  " + PetState.FormatSpeciesName(st.GetSpecies()).ToUpperInvariant() + statusTag;
 
             _miniBarsPanel.Children.Clear();
             AddMiniStat("FOOD", st.Hunger, false);
@@ -477,32 +590,24 @@ namespace Vesper.Widgets
             return _musicIsPlaying || _audioLevel > 0.08f;
         }
 
-        // ---- Care Actions (refill bowls / toss toys — NEVER force the pet!) ----
+        // ---- Care Actions (NEVER force pet!) ----
         private void TriggerFillFood()
         {
             PetState st = State;
-            bool isBird = (st.GetSpecies() == PetSpecies.Bird);
             st.FoodBowlLevel = 100;
             st.TotalFeeds++;
             st.LastUpdatedUtc = DateTime.UtcNow.ToString("o");
-            // Visual scoop pour above the dish only — pet chooses when to walk over & eat!
-            double bx = isBird ? 0.195 : 0.625;
-            double by = isBird ? Math.Max(0.24, _petAnchorYNorm - 0.02) : 0.72;
-            SpawnBurst("crumb", bx, by, 7);
+            SpawnBurst("crumb", 0.60, 0.72, 7);
             SaveAndRefreshHud();
         }
 
         private void TriggerFillWater()
         {
             PetState st = State;
-            bool isBird = (st.GetSpecies() == PetSpecies.Bird);
             st.WaterBowlLevel = 100;
             st.LastUpdatedUtc = DateTime.UtcNow.ToString("o");
-            // Visual water splash/ripple in the dish only — pet chooses when to drink!
-            double bx = isBird ? 0.155 : 0.705;
-            double by = isBird ? Math.Max(0.24, _petAnchorYNorm - 0.02) : 0.73;
-            SpawnBurst("drop", bx, by - 0.03, 5);
-            SpawnBurst("ripple", bx, by + 0.01, 2);
+            SpawnBurst("drop", 0.67, 0.70, 5);
+            SpawnBurst("ripple", 0.67, 0.74, 2);
             SaveAndRefreshHud();
         }
 
@@ -511,12 +616,8 @@ namespace Vesper.Widgets
             PetState st = State;
             st.PlantGrowth = Math.Min(100, st.PlantGrowth + 8);
             st.LastUpdatedUtc = DateTime.UtcNow.ToString("o");
-            double px = (_hitWindow.Width > 10 && _scene.ActualWidth > 10)
-                ? (_hitWindow.X + 26) / _scene.ActualWidth
-                : 0.30;
-            double py = (_hitWindow.Height > 10 && _scene.ActualHeight > 10)
-                ? (_hitWindow.Bottom - 16) / _scene.ActualHeight
-                : 0.48;
+            double px = (_hitWindow.Width > 10 && _scene.ActualWidth > 10) ? (_hitWindow.X + 26) / _scene.ActualWidth : 0.30;
+            double py = (_hitWindow.Height > 10 && _scene.ActualHeight > 10) ? (_hitWindow.Bottom - 16) / _scene.ActualHeight : 0.48;
             SpawnBurst("mist", px, py, 6);
             SaveAndRefreshHud();
         }
@@ -530,19 +631,19 @@ namespace Vesper.Widgets
             if (sp == PetSpecies.Bird)
             {
                 _birdSwingVel += (_rng.NextDouble() < 0.5 ? -1 : 1) * 5.2;
-                SpawnBurst("spark", 0.175, Math.Max(0.18, _petAnchorYNorm - 0.04), 4);
+                SpawnBurst("spark", 0.165, Math.Max(0.18, _petAnchorYNorm - 0.04), 4);
                 SaveAndRefreshHud();
                 return;
             }
             _toyVisible = true;
             _toyBouncing = true;
-            _toyX = 0.34 + _rng.NextDouble() * 0.28;
+            _toyBounceCount = 0;
+            _toyX = 0.32 + _rng.NextDouble() * 0.25;
             _toyY = 0.62;
             _toyVx = (_rng.NextDouble() < 0.5 ? -1 : 1) * (0.18 + _rng.NextDouble() * 0.14);
             _toyVy = -0.34;
             SpawnBurst("spark", _toyX, _toyY, 4);
-            // Pet does NOT get forced to chase — it notices and chooses based on mood/energy later
-            if (_activity != PetActivity.Sleeping && st.Energy > 42 && _rng.NextDouble() < 0.38)
+            if (!IsPetOutside && _activity != PetActivity.Sleeping && st.Energy > 42 && _rng.NextDouble() < 0.38)
             {
                 _activity = PetActivity.Curious;
                 _activityTimer = 1.6;
@@ -558,10 +659,10 @@ namespace Vesper.Widgets
             st.TotalPets++;
             st.LastUpdatedUtc = DateTime.UtcNow.ToString("o");
             _happyWiggle = 1.0;
-            _earTwitch = 1.0;
+            _earTwitchPulse = 1.0;
             SpawnBurst("heart", _petX, Math.Max(0.12, _petAnchorYNorm - 0.09), 3);
             if (st.GetSpecies() == PetSpecies.GuineaPig && _popcornY == 0)
-                _popcornVy = -1.9; // Cute happy guinea-pig popcorn hop!
+                _popcornVy = -1.9;
             SaveAndRefreshHud();
         }
 
@@ -592,6 +693,14 @@ namespace Vesper.Widgets
             RebuildCareDock();
         }
 
+        private void TriggerToggleGate()
+        {
+            State.GateOpen = !State.GateOpen;
+            SaveAndRefreshHud();
+            RebuildCareDock();
+            if (GateToggled != null) GateToggled();
+        }
+
         private void TriggerToggleLamp()
         {
             State.LampOn = !State.LampOn;
@@ -601,20 +710,36 @@ namespace Vesper.Widgets
 
         private static double GetBedHomeX(PetSpecies sp)
         {
-            if (sp == PetSpecies.Bird) return 0.175;
-            if (sp == PetSpecies.Cat) return 0.165;
-            if (sp == PetSpecies.Dog) return 0.175;
-            return 0.18;
+            if (sp == PetSpecies.Bird) return 0.165;
+            if (sp == PetSpecies.Cat) return 0.16;
+            if (sp == PetSpecies.Dog) return 0.165;
+            return 0.17;
         }
 
-        private double GetFoodBowlX(PetSpecies sp)
+        private static double GetFoodBowlX(PetSpecies sp)
         {
-            return (sp == PetSpecies.Bird) ? 0.193 : 0.625;
+            return 0.60;
         }
 
-        private double GetWaterBowlX(PetSpecies sp)
+        private static double GetWaterBowlX(PetSpecies sp)
         {
-            return (sp == PetSpecies.Bird) ? 0.157 : 0.705;
+            return 0.67;
+        }
+
+        private static void GetBirdStandMetrics(double w, double h, double floorY, double s, out double cx, out double groundY, out double standBarY, out double swingY, out double barHalfW)
+        {
+            cx = w * 0.165;
+            groundY = floorY + (h - floorY) * 0.25;
+            barHalfW = 58 * s;
+            standBarY = Math.Max(h * 0.44, groundY - 82 * s);
+            swingY = Math.Max(h * 0.22, standBarY - 58 * s);
+        }
+
+        private static double GetBirdStandAnchorY(double w, double h, double floorY, double s)
+        {
+            double cx, gy, barY, swY, hw;
+            GetBirdStandMetrics(w, h, floorY, s, out cx, out gy, out barY, out swY, out hw);
+            return barY - 12.5 * (s * 1.24);
         }
 
         private void SaveAndRefreshHud()
@@ -629,22 +754,9 @@ namespace Vesper.Widgets
             {
                 double vx = (_rng.NextDouble() - 0.5) * 0.045;
                 double vy = -0.045 - _rng.NextDouble() * 0.04;
-                if (kind == "drop" || kind == "crumb")
-                {
-                    vx = (_rng.NextDouble() - 0.5) * 0.025;
-                    vy = -0.015 + _rng.NextDouble() * 0.03;
-                }
-                else if (kind == "dust")
-                {
-                    vx = (_rng.NextDouble() - 0.5) * 0.06;
-                    vy = -0.02 - _rng.NextDouble() * 0.02;
-                }
-                else if (kind == "mist")
-                {
-                    vx = (_rng.NextDouble() - 0.5) * 0.03;
-                    vy = -0.055 - _rng.NextDouble() * 0.025;
-                }
-
+                if (kind == "drop" || kind == "crumb") { vx = (_rng.NextDouble() - 0.5) * 0.025; vy = -0.015 + _rng.NextDouble() * 0.03; }
+                else if (kind == "dust") { vx = (_rng.NextDouble() - 0.5) * 0.06; vy = -0.02 - _rng.NextDouble() * 0.02; }
+                else if (kind == "mist") { vx = (_rng.NextDouble() - 0.5) * 0.03; vy = -0.055 - _rng.NextDouble() * 0.025; }
                 _particles.Add(new Particle
                 {
                     Kind = kind,
@@ -659,15 +771,24 @@ namespace Vesper.Widgets
             }
         }
 
-        // ---- Mouse / Drag-Drop Interaction ----
         private void OnSceneMouseDown(object sender, MouseButtonEventArgs e)
         {
             Point p = e.GetPosition(_scene);
             _pointerDownPos = p;
             _lastDragPos = p;
 
-            // 1. Grab pet (supports both quick click = cuddle AND drag-drop anywhere!)
-            if (_hitPet.Contains(p))
+            if (_toyVisible && _hitToy.Contains(p))
+            {
+                e.Handled = true;
+                _isDraggingToy = true;
+                _toyBouncing = false;
+                _toyBounceCount = 0;
+                _dragVelX = 0;
+                _dragVelY = 0;
+                _scene.CaptureMouse();
+                return;
+            }
+            if (!IsPetOutside && _hitPet.Contains(p))
             {
                 e.Handled = true;
                 _pointerDownOnPet = true;
@@ -677,20 +798,6 @@ namespace Vesper.Widgets
                 _scene.CaptureMouse();
                 return;
             }
-
-            // 2. Grab & toss toy directly
-            if (_toyVisible && _hitToy.Contains(p))
-            {
-                e.Handled = true;
-                _isDraggingToy = true;
-                _toyBouncing = false;
-                _dragVelX = 0;
-                _dragVelY = 0;
-                _scene.CaptureMouse();
-                return;
-            }
-
-            // 3. Grab pull cord to open/close curtain
             if (_hitCord.Contains(p))
             {
                 e.Handled = true;
@@ -698,8 +805,12 @@ namespace Vesper.Widgets
                 _scene.CaptureMouse();
                 return;
             }
-
-            // 4. Clickable room elements
+            if (_hitGate.Contains(p))
+            {
+                e.Handled = true;
+                TriggerToggleGate();
+                return;
+            }
             if (_hitWindow.Contains(p))
             {
                 e.Handled = true;
@@ -761,27 +872,47 @@ namespace Vesper.Widgets
                 if (_isDraggingPet)
                 {
                     e.Handled = true;
+                    if (_forwardedExternalDrag)
+                    {
+                        if (PetDragHandoffMove != null) PetDragHandoffMove(p);
+                        return;
+                    }
+                    // Allow forcefully dragging pet outside its room anytime across any room edge!
+                    if (p.X < 4 || p.X > w - 4 || p.Y < 4 || p.Y > h - 4)
+                    {
+                        IsPetOutside = true;
+                        _forwardedExternalDrag = true;
+                        _petYOffset = 0;
+                        _petInAir = false;
+                        _birdOnSwing = false;
+                        _birdRoomFlying = false;
+                        _activity = PetActivity.Idle;
+                        RebuildCareDock();
+                        RefreshTopHud();
+                        _scene.InvalidateVisual();
+                        if (PetDragHandoffStart != null) PetDragHandoffStart(p);
+                        return;
+                    }
                     double dx = p.X - _lastDragPos.X;
                     double dy = p.Y - _lastDragPos.Y;
                     _dragVelX = dx * 0.03;
                     _dragVelY = dy * 0.03;
-
                     PetSpecies sp = State.GetSpecies();
                     double floorBaseY = h * 0.72 + h * 0.085;
+                    _petX = Math.Max(0.05, Math.Min(0.95, p.X / w));
+                    _catPerchTier = -1;
+                    _targetCatTier = -1;
+                    _birdOnSwing = false;
+                    _birdRoomFlying = false;
                     if (sp == PetSpecies.Bird)
                     {
-                        _petX = Math.Max(0.148, Math.Min(0.202, p.X / w));
-                        double targetBase = _petAnchorYNorm * h;
-                        _petYOffset = Math.Max(-80, Math.Min(35, p.Y - (h * 0.42)));
-                        if (Math.Abs(targetBase) < 1) _petYOffset = 0;
+                        // Base anchor when free-dragging bird uses stand perch height -> compute direct offset to cursor!
+                        double baseBirdY = GetBirdStandAnchorY(w, h, h * 0.72, Math.Max(0.42, Math.Min(1.55, Math.Min(w / 920.0, h / 560.0))));
+                        _petYOffset = Math.Max(-(baseBirdY - 34), Math.Min(floorBaseY - baseBirdY, p.Y - baseBirdY));
                     }
                     else
                     {
-                        _petX = Math.Max(0.075, Math.Min(0.925, p.X / w));
-                        _catPerchTier = -1;
-                        _targetCatTier = -1;
-                        double minLift = -(floorBaseY - 46);
-                        _petYOffset = Math.Max(minLift, Math.Min(0, p.Y - floorBaseY));
+                        _petYOffset = Math.Max(-(floorBaseY - 46), Math.Min(12, p.Y - floorBaseY));
                     }
                     if (Math.Abs(dx) > 1.2) _facingRight = dx > 0;
                     _targetX = _petX;
@@ -791,25 +922,22 @@ namespace Vesper.Widgets
                 }
                 return;
             }
-
             if (_isDraggingToy)
             {
                 e.Handled = true;
                 double dx = p.X - _lastDragPos.X;
                 double dy = p.Y - _lastDragPos.Y;
-                _toyX = Math.Max(0.09, Math.Min(0.91, p.X / w));
+                _toyX = Math.Max(0.09, Math.Min(0.89, p.X / w));
                 _toyY = Math.Max(0.15, Math.Min(0.80, p.Y / h));
                 _dragVelX = Math.Max(-0.9, Math.Min(0.9, dx / w * 26.0));
                 _dragVelY = Math.Max(-0.9, Math.Min(0.9, dy / h * 26.0));
                 _lastDragPos = p;
                 return;
             }
-
             if (_isDraggingCord)
             {
                 e.Handled = true;
                 _cordPullBounce = Math.Min(1.0, Math.Abs(p.Y - _pointerDownPos.Y) / 48.0);
-                return;
             }
         }
 
@@ -819,44 +947,49 @@ namespace Vesper.Widgets
             {
                 e.Handled = true;
                 bool wasDrag = _isDraggingPet;
+                bool wasExt = _forwardedExternalDrag;
                 _pointerDownOnPet = false;
                 _isDraggingPet = false;
+                _forwardedExternalDrag = false;
                 _scene.ReleaseMouseCapture();
-
-                if (!wasDrag)
+                if (wasExt)
                 {
-                    TriggerPetCuddle();
+                    if (PetDragHandoffEnd != null) PetDragHandoffEnd(e.GetPosition(_scene));
                 }
-                else
-                {
-                    FinishPetDrop(e.GetPosition(_scene));
-                }
+                else if (!wasDrag) TriggerPetCuddle();
+                else FinishPetDrop(e.GetPosition(_scene));
                 return;
             }
-
             if (_isDraggingToy)
             {
                 e.Handled = true;
                 _isDraggingToy = false;
                 _toyBouncing = true;
-                _toyVx = _dragVelX;
-                _toyVy = _dragVelY;
+                _toyBounceCount = 0;
+                _toyVx = Math.Max(-0.85, Math.Min(0.85, _dragVelX));
+                _toyVy = Math.Max(-0.85, Math.Min(0.85, _dragVelY));
                 _scene.ReleaseMouseCapture();
                 return;
             }
-
             if (_isDraggingCord)
             {
                 e.Handled = true;
                 _isDraggingCord = false;
                 _scene.ReleaseMouseCapture();
                 TriggerToggleCurtain();
-                return;
             }
         }
 
         private void OnSceneLostCapture(object sender, MouseEventArgs e)
         {
+            if (_forwardedExternalDrag)
+            {
+                _pointerDownOnPet = false;
+                _isDraggingPet = false;
+                _forwardedExternalDrag = false;
+                if (PetDragHandoffEnd != null) PetDragHandoffEnd(_lastDragPos);
+                return;
+            }
             if (_pointerDownOnPet || _isDraggingPet)
             {
                 _pointerDownOnPet = false;
@@ -876,90 +1009,87 @@ namespace Vesper.Widgets
             double s = Math.Max(0.42, Math.Min(1.55, Math.Min(w / 920.0, h / 560.0)));
             PetSpecies sp = State.GetSpecies();
 
-            // User dropped pet — stay peacefully wherever placed with NO forced eating/drinking/playing!
             _targetX = _petX;
             _activity = PetActivity.Idle;
             _activityTimer = 3.2 + _rng.NextDouble() * 3.0;
 
-            if (sp == PetSpecies.Cat && _petX >= 0.095 && _petX <= 0.245)
+            if (sp == PetSpecies.Cat && _petX >= 0.085 && _petX <= 0.235)
             {
-                // Snap gently to the nearest cat tree tier if dropped over the cat tree!
-                if (dropPt.Y < groundY - 108 * s)
+                if (dropPt.Y < groundY - 108 * s) { _catPerchTier = 2; _targetCatTier = 2; _petX = 0.16; _targetX = 0.16; _petYOffset = 0; _petInAir = false; _landingSquash = 0.7; return; }
+                if (dropPt.Y < groundY - 58 * s) { _catPerchTier = 1; _targetCatTier = 1; _petX = 0.178; _targetX = 0.178; _petYOffset = 0; _petInAir = false; _landingSquash = 0.7; return; }
+                if (dropPt.Y < groundY - 18 * s) { _catPerchTier = 0; _targetCatTier = 0; _petX = 0.148; _targetX = 0.148; _petYOffset = 0; _petInAir = false; _landingSquash = 0.6; return; }
+            }
+            if (sp == PetSpecies.Bird)
+            {
+                // Snap softly to swing if dropped high over stand, or gently flutter down onto stand/floor!
+                double standTopY;
+                double bcx, bGroundY, standBarY, swingY, barHalfW;
+                GetBirdStandMetrics(w, h, floorY, s, out bcx, out bGroundY, out standBarY, out swingY, out barHalfW);
+                standTopY = swingY + 14 * s;
+                if (Math.Abs(_petX - 0.165) < 0.085 && dropPt.Y < standTopY)
                 {
-                    _catPerchTier = 2;
-                    _targetCatTier = 2;
+                    _birdOnSwing = true;
                     _petX = 0.165;
                     _targetX = 0.165;
                     _petYOffset = 0;
                     _petInAir = false;
-                    _landingSquash = 0.7;
-                    return;
+                    _landingSquash = 0.5;
                 }
-                if (dropPt.Y < groundY - 58 * s)
+                else
                 {
-                    _catPerchTier = 1;
-                    _targetCatTier = 1;
-                    _petX = 0.185;
-                    _targetX = 0.185;
-                    _petYOffset = 0;
-                    _petInAir = false;
-                    _landingSquash = 0.7;
-                    return;
+                    _birdOnSwing = false;
+                    if (_petYOffset < -3 || _petYOffset > 3) { _petInAir = true; _petVy = 0; }
+                    else { _petYOffset = 0; _petInAir = false; _landingSquash = 0.45; }
                 }
-                if (dropPt.Y < groundY - 18 * s)
-                {
-                    _catPerchTier = 0;
-                    _targetCatTier = 0;
-                    _petX = 0.155;
-                    _targetX = 0.155;
-                    _petYOffset = 0;
-                    _petInAir = false;
-                    _landingSquash = 0.6;
-                    return;
-                }
-            }
-
-            if (sp == PetSpecies.Bird)
-            {
-                _birdOnSwing = (dropPt.Y < h * 0.36);
-                _petYOffset = 0;
-                _petInAir = false;
-                _landingSquash = 0.5;
                 return;
             }
-
-            // Ground drop with gentle gravity fall if released in mid-air
             _catPerchTier = -1;
             _targetCatTier = -1;
-            if (_petYOffset < -3)
+            if (_petYOffset < -3) { _petInAir = true; _petVy = 0; }
+            else { _petYOffset = 0; _petInAir = false; _landingSquash = 0.65; SpawnBurst("dust", _petX, 0.80, 3); }
+        }
+
+        private StorybookPose MapPose()
+        {
+            if (_isDraggingPet) return StorybookPose.Dragging;
+            if (_petInAir || _birdRoomFlying) return StorybookPose.Airborne;
+            if (State.GetSpecies() == PetSpecies.Bird && (_activity == PetActivity.WalkingToGate ||
+                ((_activity == PetActivity.Eating || _activity == PetActivity.Drinking) && Math.Abs(_targetX - _petX) > 0.04)))
+                return StorybookPose.Airborne;
+            switch (_activity)
             {
-                _petInAir = true;
-                _petVy = 0;
-            }
-            else
-            {
-                _petYOffset = 0;
-                _petInAir = false;
-                _landingSquash = 0.65;
-                SpawnBurst("dust", _petX, 0.80, 3);
+                case PetActivity.Walking:
+                case PetActivity.WalkingToGate: return StorybookPose.Walking;
+                case PetActivity.Sleeping: return StorybookPose.Sleeping;
+                case PetActivity.Eating: return StorybookPose.Eating;
+                case PetActivity.Drinking: return StorybookPose.Drinking;
+                case PetActivity.Playing: return StorybookPose.Playing;
+                case PetActivity.Sunbathing: return StorybookPose.Sunbathing;
+                case PetActivity.Grooming: return StorybookPose.Grooming;
+                case PetActivity.Stretching: return StorybookPose.Stretching;
+                case PetActivity.Sniffing: return StorybookPose.Sniffing;
+                case PetActivity.Curious: return StorybookPose.Curious;
+                case PetActivity.MusicVibing: return StorybookPose.MusicVibing;
+                case PetActivity.Kneading: return StorybookPose.Kneading;
+                default: return StorybookPose.Idle;
             }
         }
 
-        // ---- Simulation Tick (~30 fps) ----
         public override void OnFastTick()
         {
-            double dt = 0.033;
+            DateTime nowUtc = DateTime.UtcNow;
+            double dt = (nowUtc - _lastTickUtc).TotalSeconds;
+            _lastTickUtc = nowUtc;
+            if (dt < 0.008 || dt > 0.06 || double.IsNaN(dt) || double.IsInfinity(dt)) dt = 0.033;
             _animTime += dt;
             PetState st = State;
             PetSpecies sp = st.GetSpecies();
 
-            // Sample real audio & bass energy from AudioVisualizerService
             if (_audio != null && Settings.PetReactToMusic)
             {
                 float lvl, bass;
                 _audio.SampleLevelAndBass(out lvl, out bass);
                 _audioLevel = lvl;
-                _audioBass = bass;
                 _smoothBass = _smoothBass * 0.72f + bass * 0.28f;
                 if (bass - _prevBass > 0.16f && bass > 0.22f)
                     _beatPulse = Math.Min(1.2, _beatPulse + 0.65);
@@ -968,7 +1098,6 @@ namespace Vesper.Widgets
             else
             {
                 _audioLevel = 0;
-                _audioBass = 0;
                 _smoothBass *= 0.85f;
             }
             if (_beatPulse > 0.01) _beatPulse *= 0.86; else _beatPulse = 0;
@@ -976,26 +1105,24 @@ namespace Vesper.Widgets
             double targetMusic = IsMusicActive() ? 1.0 : 0.0;
             _musicEnergy += (targetMusic - _musicEnergy) * 0.08;
 
-            // Smooth spring physics for curtain, cord, pom-pom, bird swing, squash & wiggle
-            double goal = st.CurtainOpen ? 1.0 : 0.0;
-            _curtainAnim += (goal - _curtainAnim) * 0.14;
+            _curtainAnim += ((st.CurtainOpen ? 1.0 : 0.0) - _curtainAnim) * 0.14;
+            _gateAnim += ((st.GateOpen ? 1.0 : 0.0) - _gateAnim) * 0.16;
             if (_cordPullBounce > 0.005) _cordPullBounce *= 0.84; else _cordPullBounce = 0;
             if (_happyWiggle > 0.005) _happyWiggle *= 0.92; else _happyWiggle = 0;
-            if (_earTwitch > 0.005) _earTwitch *= 0.85; else _earTwitch = 0;
             if (_landingSquash > 0.005) _landingSquash *= 0.82; else _landingSquash = 0;
             if (_zoomieBurst > 0.01) _zoomieBurst -= dt; else _zoomieBurst = 0;
 
-            // Dangling pom-pom pendulum on cat tree
+            double goalIndent = (!IsPetOutside && (_activity == PetActivity.Sleeping || _activity == PetActivity.Kneading)) ? 1.0 : 0.0;
+            _cushionIndent += (goalIndent - _cushionIndent) * 0.08;
+
             double pomAcc = -18.0 * _pomSwingPos - 2.6 * _pomSwingVel + Math.Sin(_animTime * 1.4) * 0.25;
             _pomSwingVel += pomAcc * dt;
             _pomSwingPos += _pomSwingVel * dt;
 
-            // Bird swing pendulum
             double bsAcc = -14.0 * _birdSwingPos - 2.1 * _birdSwingVel + (IsMusicActive() ? Math.Sin(_animTime * 5.0) * _smoothBass * 2.4 : 0);
             _birdSwingVel += bsAcc * dt;
             _birdSwingPos += _birdSwingVel * dt;
 
-            // Guinea pig popcorn hop gravity
             if (_popcornY < 0 || _popcornVy != 0)
             {
                 _popcornY += _popcornVy * 14 * dt;
@@ -1003,49 +1130,31 @@ namespace Vesper.Widgets
                 if (_popcornY >= 0) { _popcornY = 0; _popcornVy = 0; _landingSquash = 0.6; }
             }
 
-            // Gravity drop when pet released in mid-air
             if (_petInAir && !_isDraggingPet)
             {
-                _petVy += 1150.0 * dt;
+                double grav = (sp == PetSpecies.Bird) ? 280.0 : 1150.0;
+                _petVy += grav * dt;
                 _petYOffset += _petVy * dt;
-                if (_petYOffset >= 0)
+                if (_petVy >= 0 && _petYOffset >= 0)
                 {
                     _petYOffset = 0;
-                    if (_petVy > 220)
-                    {
-                        _petVy = -_petVy * 0.24; // Soft plush cushion bounce
-                        _landingSquash = 0.9;
-                        SpawnBurst("dust", _petX, 0.80, 4);
-                    }
-                    else
-                    {
-                        _petVy = 0;
-                        _petInAir = false;
-                        _landingSquash = 0.6;
-                    }
+                    if (sp != PetSpecies.Bird && _petVy > 220) { _petVy = -_petVy * 0.24; _landingSquash = 0.9; SpawnBurst("dust", _petX, 0.80, 4); }
+                    else { _petVy = 0; _petInAir = false; _landingSquash = 0.45; }
+                }
+                else if (_petVy < 0 && _petYOffset <= 0 && Math.Abs(_petYOffset) < 6 && sp == PetSpecies.Bird)
+                {
+                    _petYOffset = 0;
+                    _petVy = 0;
+                    _petInAir = false;
                 }
             }
 
-            // Blink & ear-twitch timers
             _blinkTimer -= dt;
-            if (_blinkTimer <= 0)
-            {
-                _isBlinking = !_isBlinking;
-                _blinkTimer = _isBlinking ? 0.13 : (2.3 + _rng.NextDouble() * 3.8);
-            }
+            if (_blinkTimer <= 0) { _isBlinking = !_isBlinking; _blinkTimer = _isBlinking ? 0.13 : (2.3 + _rng.NextDouble() * 3.8); }
             _earTwitchTimer -= dt;
-            if (_earTwitchTimer <= 0)
-            {
-                _earTwitch = 1.0;
-                _earTwitchTimer = 3.5 + _rng.NextDouble() * 5.5;
-            }
+            if (_earTwitchTimer <= 0) { _earTwitchPulse = 1.0; _earTwitchTimer = 3.5 + _rng.NextDouble() * 5.5; }
+            else _earTwitchPulse = 0;
 
-            // Smooth head tilt when curious or music playing
-            double targetTilt = (_activity == PetActivity.Curious) ? ((_lastCursorNormX >= _petX ? 1 : -1) * 9.0)
-                : (IsMusicActive() && _activity != PetActivity.Sleeping ? Math.Sin(_animTime * 4.5) * 6.0 * (0.4 + _smoothBass) : 0);
-            _headTilt += (targetTilt - _headTilt) * 0.12;
-
-            // Rain/snow droplets outside window
             for (int i = 0; i < _drops.Count; i++)
             {
                 _drops[i].Y += _drops[i].Speed * dt * (IsSnowing() ? 0.24 : 1.0);
@@ -1054,8 +1163,11 @@ namespace Vesper.Widgets
                 if (_drops[i].Y > 1.0) { _drops[i].Y = -0.05; _drops[i].X = _rng.NextDouble() * 1.15; }
                 if (_drops[i].X < -0.1) _drops[i].X = 1.05;
             }
-
-            // Sunbeam dust motes
+            for (int i = 0; i < _beads.Count; i++)
+            {
+                _beads[i].Y += _beads[i].Speed * dt;
+                if (_beads[i].Y > 1.0) { _beads[i].Y = 0; _beads[i].X = _rng.NextDouble(); }
+            }
             for (int i = 0; i < _motes.Count; i++)
             {
                 _motes[i].X += Math.Sin(_animTime * 0.4 + _motes[i].Phase) * dt * 0.008;
@@ -1063,58 +1175,119 @@ namespace Vesper.Widgets
                 if (_motes[i].Y > 1.0) { _motes[i].Y = 0; _motes[i].X = _rng.NextDouble(); }
             }
 
-            // Resting toy bounce physics
             if (_toyVisible && _toyBouncing && !_isDraggingToy)
             {
+                double wRoom = Math.Max(100, _scene.ActualWidth);
+                double hRoom = Math.Max(100, _scene.ActualHeight);
+                double sRoom = Math.Max(0.42, Math.Min(1.55, Math.Min(wRoom / 920.0, hRoom / 560.0)));
+                double groundNormY = (hRoom * 0.72 + (hRoom - hRoom * 0.72) * 0.25 - 13.5 * sRoom) / hRoom;
+
+                // Semi-implicit Euler prevents perpetual energy gain on floor collisions!
+                _toyVy += 1.65 * dt;
                 _toyX += _toyVx * dt;
                 _toyY += _toyVy * dt;
-                _toyVy += 1.05 * dt;
-                _toySpin += _toyVx * 8.0 * dt;
-                if (_toyY > 0.785)
+                _toySpin += (_toyVx * wRoom / Math.Max(8.0, 13.5 * sRoom)) * dt;
+                if (_toySquash > 0.005) _toySquash *= Math.Pow(0.05, dt); else _toySquash = 0;
+
+                if (_toyY >= groundNormY)
                 {
-                    _toyY = 0.785;
-                    if (Math.Abs(_toyVy) > 0.08)
+                    _toyY = groundNormY;
+                    if (Math.Abs(_toyVy) > 0.20 && _toyBounceCount < 6)
                     {
+                        _toyBounceCount++;
+                        _toySquash = Math.Min(0.85, Math.Abs(_toyVy) * 1.15);
                         _toyVy = -Math.Abs(_toyVy) * 0.56;
-                        _toyVx *= 0.85;
+                        _toyVx *= 0.84;
                     }
                     else
                     {
                         _toyVy = 0;
-                        _toyVx *= 0.88;
-                        if (Math.Abs(_toyVx) < 0.01) { _toyVx = 0; _toyBouncing = false; }
+                        _toyVx *= Math.Pow(0.18, dt);
+                        if (Math.Abs(_toyVx) < 0.014) { _toyVx = 0; _toyBouncing = false; _toySquash = 0; _toyBounceCount = 0; }
                     }
                 }
-                if (_toyX < 0.09) { _toyX = 0.09; _toyVx = Math.Abs(_toyVx) * 0.80; }
-                if (_toyX > 0.89) { _toyX = 0.89; _toyVx = -Math.Abs(_toyVx) * 0.80; }
+                if (_toyX < 0.06) { _toyX = 0.06; _toyVx = Math.Abs(_toyVx) * 0.72; _toySquash = 0.5; }
+                if (_toyX > 0.88) { _toyX = 0.88; _toyVx = -Math.Abs(_toyVx) * 0.72; _toySquash = 0.5; }
+            }
+            else if (_toySquash > 0.005) _toySquash *= Math.Pow(0.05, dt);
+
+            // Smooth random Bird flying & gliding inside its room!
+            if (sp == PetSpecies.Bird && !IsPetOutside && !_isDraggingPet && _birdRoomFlying)
+            {
+                double dx = _birdFlyTargetX - _petX;
+                double dy = _birdFlyTargetY - _birdFlyY;
+                double dist = Math.Sqrt(dx * dx + dy * dy);
+                if (dist < 0.025)
+                {
+                    _birdRoomFlying = false;
+                    _rig.BirdGliding = false;
+                    _rig.BirdPitchDeg = 0;
+                    if (Math.Abs(_petX - 0.165) < 0.09)
+                    {
+                        _petX = 0.165; _targetX = 0.165;
+                        _birdOnSwing = (_birdFlyTargetY < 0.36);
+                    }
+                    _activity = PetActivity.Idle;
+                    _activityTimer = 2.6 + _rng.NextDouble() * 3.0;
+                }
+                else
+                {
+                    double cruise = 0.28;
+                    _birdFlyVx += ((dx / dist) * cruise - _birdFlyVx) * Math.Min(1.0, dt * 3.8);
+                    _birdFlyVy += ((dy / dist) * cruise - _birdFlyVy) * Math.Min(1.0, dt * 3.8);
+                    _birdGlideCycle += dt;
+                    _petX += _birdFlyVx * dt;
+                    _birdFlyY += (_birdFlyVy + Math.Sin(_birdGlideCycle * 2.4) * 0.03) * dt;
+                    _petX = Math.Max(0.08, Math.Min(0.86, _petX));
+                    _birdFlyY = Math.Max(0.16, Math.Min(0.76, _birdFlyY));
+                    if (Math.Abs(_birdFlyVx) > 0.015) _facingRight = _birdFlyVx > 0;
+                    _rig.BirdGliding = (_birdFlyVy > 0.02 || (Math.Sin(_birdGlideCycle * 2.1) > 0.2 && _birdFlyVy > -0.05));
+                    double tgtPitch = Math.Max(-18, Math.Min(15, Math.Atan2(_birdFlyVy, Math.Max(0.08, Math.Abs(_birdFlyVx))) * 57.3));
+                    _rig.BirdPitchDeg += (tgtPitch - _rig.BirdPitchDeg) * 0.16;
+                }
+                _prevPetXNorm = _petX;
+            }
+            else if (sp == PetSpecies.Bird && !IsPetOutside && !_isDraggingPet)
+            {
+                bool wingTrip = (_activity == PetActivity.WalkingToGate ||
+                    ((_activity == PetActivity.Eating || _activity == PetActivity.Drinking) && Math.Abs(_targetX - _petX) > 0.04));
+                if (wingTrip)
+                {
+                    _rig.BirdGliding = (_petX > 0.30 && _activity != PetActivity.WalkingToGate);
+                    _rig.BirdPitchDeg = (_activity == PetActivity.WalkingToGate) ? -4 : (_petX > 0.30 ? 8 : -10);
+                }
+                else
+                {
+                    _rig.BirdGliding = false;
+                    _rig.BirdPitchDeg *= 0.8;
+                }
             }
 
-            // Autonomous movement & activities (paused while user drags the pet!)
-            if (!_isDraggingPet && !_petInAir)
+            if (!IsPetOutside && !_isDraggingPet && !_petInAir && !_birdRoomFlying)
             {
-                if (sp == PetSpecies.Bird)
+                // Keep bird centered squarely on the wooden swing bar when swinging!
+                if (sp == PetSpecies.Bird && _birdOnSwing && _activity != PetActivity.WalkingToGate)
                 {
-                    _targetX = Math.Max(0.155, Math.Min(0.195, _targetX));
-                    _petX = Math.Max(0.155, Math.Min(0.195, _petX));
+                    _petX = 0.165;
+                    _targetX = 0.165;
                 }
-                else if (_catPerchTier >= 0)
+                else if (sp == PetSpecies.Bird && _activity != PetActivity.WalkingToGate && _activity != PetActivity.Eating && _activity != PetActivity.Drinking)
                 {
-                    // Stay comfortably perched on chosen cat tree tier until pet decides to hop down
+                    _targetX = Math.Max(0.115, Math.Min(0.215, _targetX));
+                    if (_petX <= 0.215) _petX = Math.Max(0.115, _petX);
                 }
 
-                double moveSpeed = (_activity == PetActivity.Playing) ? (_zoomieBurst > 0 ? 0.28 : 0.17) : 0.09;
+                double moveSpeed = (_activity == PetActivity.Playing) ? (_zoomieBurst > 0 ? 0.28 : 0.17) : 0.092;
                 if (sp == PetSpecies.GuineaPig) moveSpeed *= 0.62;
                 else if (sp == PetSpecies.Dog) moveSpeed *= 0.92;
-                else if (sp == PetSpecies.Bird) moveSpeed *= 0.50;
+                else if (sp == PetSpecies.Bird) moveSpeed *= (_activity == PetActivity.WalkingToGate || _activity == PetActivity.Eating || _activity == PetActivity.Drinking ? 1.85 : 0.56);
 
                 double diff = _targetX - _petX;
                 if (Math.Abs(diff) > 0.005)
                 {
-                    // Leave cat tree perch when walking away
-                    if (sp == PetSpecies.Cat && _catPerchTier >= 0 && Math.Abs(_targetX - 0.175) > 0.08)
+                    if (sp == PetSpecies.Cat && _catPerchTier >= 0 && Math.Abs(_targetX - 0.165) > 0.08)
                     {
                         _catPerchTier = -1;
-                        _petInAir = false;
                         _landingSquash = 0.55;
                     }
                     double step = Math.Sign(diff) * Math.Min(Math.Abs(diff), moveSpeed * dt);
@@ -1123,89 +1296,101 @@ namespace Vesper.Widgets
                 }
                 else
                 {
-                    // Arrived at destination
-                    if (sp == PetSpecies.Cat && _targetCatTier >= 0 && Math.Abs(_petX - 0.175) < 0.04)
-                        _catPerchTier = _targetCatTier;
+                    if (_activity == PetActivity.WalkingToGate)
+                    {
+                        if (Settings.PetFreeRoam && st.GateOpen)
+                        {
+                            _exitFade = Math.Max(0.0, _exitFade - dt * 2.8);
+                            if (_exitFade <= 0.02)
+                            {
+                                IsPetOutside = true;
+                                _activity = PetActivity.Idle;
+                                _exitFade = 1.0;
+                                RebuildCareDock();
+                                RefreshTopHud();
+                                if (PetRequestedExit != null) PetRequestedExit(sp, GateNormY);
+                            }
+                        }
+                        else
+                        {
+                            _exitFade = 1.0;
+                            _activity = PetActivity.Idle;
+                        }
+                    }
+                    else
+                    {
+                        if (sp == PetSpecies.Cat && _targetCatTier >= 0 && Math.Abs(_petX - 0.165) < 0.04)
+                            _catPerchTier = _targetCatTier;
 
-                    // When actively Eating or Drinking AT the bowl, gradually consume dish & restore need!
-                    if (_activity == PetActivity.Eating && Math.Abs(_petX - GetFoodBowlX(sp)) < 0.055)
-                    {
-                        _facingRight = (GetFoodBowlX(sp) >= _petX);
-                        _eatSipTick += dt;
-                        if (st.FoodBowlLevel > 0.5)
+                        if (_activity == PetActivity.Eating && Math.Abs(_petX - GetFoodBowlX(sp)) < 0.055)
                         {
-                            double take = Math.Min(st.FoodBowlLevel, 6.5 * dt);
-                            st.FoodBowlLevel = Math.Max(0, st.FoodBowlLevel - take);
-                            st.Hunger = Math.Min(100, st.Hunger + take * 1.15);
-                            st.Happiness = Math.Min(100, st.Happiness + take * 0.15);
-                            if (_eatSipTick > 0.55)
+                            _facingRight = (GetFoodBowlX(sp) >= _petX);
+                            _eatSipTick += dt;
+                            if (st.FoodBowlLevel > 0.5)
                             {
-                                _eatSipTick = 0;
-                                SpawnBurst("crumb", GetFoodBowlX(sp), sp == PetSpecies.Bird ? Math.Max(0.24, _petAnchorYNorm) : 0.75, 2);
+                                double take = Math.Min(st.FoodBowlLevel, 6.5 * dt);
+                                st.FoodBowlLevel = Math.Max(0, st.FoodBowlLevel - take);
+                                st.Hunger = Math.Min(100, st.Hunger + take * 1.15);
+                                st.Happiness = Math.Min(100, st.Happiness + take * 0.15);
+                                if (_eatSipTick > 0.55) { _eatSipTick = 0; SpawnBurst("crumb", GetFoodBowlX(sp), 0.75, 2); }
+                            }
+                            else _activityTimer = Math.Min(_activityTimer, 0.2);
+                        }
+                        else if (_activity == PetActivity.Drinking && Math.Abs(_petX - GetWaterBowlX(sp)) < 0.055)
+                        {
+                            _facingRight = (GetWaterBowlX(sp) >= _petX);
+                            _eatSipTick += dt;
+                            if (st.WaterBowlLevel > 0.5)
+                            {
+                                double take = Math.Min(st.WaterBowlLevel, 8.0 * dt);
+                                st.WaterBowlLevel = Math.Max(0, st.WaterBowlLevel - take);
+                                st.Thirst = Math.Min(100, st.Thirst + take * 1.25);
+                                if (_eatSipTick > 0.6) { _eatSipTick = 0; SpawnBurst("ripple", GetWaterBowlX(sp), 0.76, 1); }
+                            }
+                            else _activityTimer = Math.Min(_activityTimer, 0.2);
+                        }
+                        else if (_activity == PetActivity.Playing && _toyVisible && Math.Abs(_petX - _toyX) < 0.075 && sp != PetSpecies.Bird && !_toyBouncing)
+                        {
+                            if (_rng.NextDouble() < 0.055)
+                            {
+                                _toyBouncing = true;
+                                _toyVx = (_petX < 0.45 ? 1 : -1) * (0.16 + _rng.NextDouble() * 0.14);
+                                _toyVy = -0.22 - _rng.NextDouble() * 0.08;
+                                _targetX = Math.Max(0.14, Math.Min(0.80, _toyX + _toyVx * 0.6));
+                                st.Happiness = Math.Min(100, st.Happiness + 2.5);
+                                SpawnBurst("spark", _toyX, _toyY, 2);
                             }
                         }
-                        else
+                        else if (_activity == PetActivity.Playing && sp == PetSpecies.Cat && Math.Abs(_petX - 0.205) < 0.06 && _rng.NextDouble() < 0.05)
                         {
-                            _activityTimer = Math.Min(_activityTimer, 0.2);
+                            _pomSwingVel += (_rng.NextDouble() < 0.5 ? -1 : 1) * 5.8;
                         }
-                    }
-                    else if (_activity == PetActivity.Drinking && Math.Abs(_petX - GetWaterBowlX(sp)) < 0.055)
-                    {
-                        _facingRight = (GetWaterBowlX(sp) >= _petX);
-                        _eatSipTick += dt;
-                        if (st.WaterBowlLevel > 0.5)
-                        {
-                            double take = Math.Min(st.WaterBowlLevel, 8.0 * dt);
-                            st.WaterBowlLevel = Math.Max(0, st.WaterBowlLevel - take);
-                            st.Thirst = Math.Min(100, st.Thirst + take * 1.25);
-                            if (_eatSipTick > 0.6)
-                            {
-                                _eatSipTick = 0;
-                                SpawnBurst("ripple", GetWaterBowlX(sp), sp == PetSpecies.Bird ? Math.Max(0.24, _petAnchorYNorm) : 0.76, 1);
-                            }
-                        }
-                        else
-                        {
-                            _activityTimer = Math.Min(_activityTimer, 0.2);
-                        }
-                    }
-                    else if (_activity == PetActivity.Playing && _toyVisible && Math.Abs(_petX - _toyX) < 0.075 && sp != PetSpecies.Bird && !_toyBouncing)
-                    {
-                        // Playfully bat / nudge the toy across the room!
-                        if (_rng.NextDouble() < 0.055)
-                        {
-                            _toyBouncing = true;
-                            _toyVx = (_petX < 0.5 ? 1 : -1) * (0.16 + _rng.NextDouble() * 0.14);
-                            _toyVy = -0.22 - _rng.NextDouble() * 0.08;
-                            _targetX = Math.Max(0.14, Math.Min(0.82, _toyX + _toyVx * 0.6));
-                            st.Happiness = Math.Min(100, st.Happiness + 2.5);
-                            SpawnBurst("spark", _toyX, _toyY, 2);
-                        }
-                    }
-                    else if (_activity == PetActivity.Playing && sp == PetSpecies.Cat && Math.Abs(_petX - 0.21) < 0.06 && _rng.NextDouble() < 0.05)
-                    {
-                        // Cat playfully bats the dangling cat-tree pom-pom!
-                        _pomSwingVel += (_rng.NextDouble() < 0.5 ? -1 : 1) * 5.8;
                     }
                 }
 
-                // Ambient particles
                 if (_activity == PetActivity.Sleeping && _rng.NextDouble() < 0.025)
                     SpawnBurst("z", _petX + (_facingRight ? 0.02 : -0.02), Math.Max(0.10, _petAnchorYNorm - 0.09), 1);
-
                 if (IsMusicActive() && _activity != PetActivity.Sleeping && _rng.NextDouble() < (0.015 + _smoothBass * 0.045))
                     SpawnBurst("note", _petX + 0.015, Math.Max(0.10, _petAnchorYNorm - 0.10), 1);
-
-                // Vintage speaker emits quiet ambient notes on strong beats
                 if (IsMusicActive() && _beatPulse > 0.5 && _rng.NextDouble() < 0.08 && _hitSpeaker.Width > 4 && _scene.ActualWidth > 10)
                     SpawnBurst("note", (_hitSpeaker.X + _hitSpeaker.Width * 0.5) / _scene.ActualWidth, _hitSpeaker.Y / _scene.ActualHeight, 1);
 
-                _activityTimer -= dt;
-                if (_activityTimer <= 0)
-                    PickNextAutonomousActivity();
+                if (_activity != PetActivity.WalkingToGate)
+                {
+                    _activityTimer -= dt;
+                    if (_activityTimer <= 0) PickNextAutonomousActivity();
+                }
+
+                double velX = (_petX - _prevPetXNorm) / dt * Math.Max(400, _scene.ActualWidth);
+                _prevPetXNorm = _petX;
+                double s = Math.Max(0.42, Math.Min(1.55, Math.Min(Math.Max(80, _scene.ActualWidth) / 920.0, Math.Max(70, _scene.ActualHeight) / 560.0)));
+                double targetTilt = (_activity == PetActivity.Curious) ? ((_lastCursorNormX >= _petX ? 1 : -1) * 9.0)
+                    : (IsMusicActive() && _activity != PetActivity.Sleeping ? Math.Sin(_animTime * 4.5) * 6.0 * (0.4 + _smoothBass) : 0);
+                _rig.LookX = Math.Max(-1, Math.Min(1, (_lastCursorNormX - _petX) * 4.0));
+                _rig.LookY = Math.Max(-1, Math.Min(1, (_lastCursorNormY - _petAnchorYNorm) * 4.0));
+                _rig.StepSecondaryPhysics(dt, sp, MapPose(), _facingRight, s * 1.24, velX, _petVy, _animTime, _musicEnergy, _smoothBass, targetTilt, _earTwitchPulse);
             }
 
-            // Update floating particles
             for (int i = _particles.Count - 1; i >= 0; i--)
             {
                 Particle pt = _particles[i];
@@ -1217,22 +1402,10 @@ namespace Vesper.Widgets
                 if (pt.Kind == "mist") pt.Vy += 0.08 * dt;
             }
 
-            // Gentle live stat updates every 10 seconds
             _lastDecayTick += dt;
-            if (_lastDecayTick >= 10.0)
-            {
-                _lastDecayTick = 0;
-                TickStats(10.0);
-                RefreshTopHud();
-            }
-
+            if (_lastDecayTick >= 10.0) { _lastDecayTick = 0; TickStats(10.0); RefreshTopHud(); }
             _lastSaveTick += dt;
-            if (_lastSaveTick >= 90.0)
-            {
-                _lastSaveTick = 0;
-                st.LastUpdatedUtc = DateTime.UtcNow.ToString("o");
-                if (_saveSettingsCallback != null) _saveSettingsCallback();
-            }
+            if (_lastSaveTick >= 90.0) { _lastSaveTick = 0; st.LastUpdatedUtc = DateTime.UtcNow.ToString("o"); if (_saveSettingsCallback != null) _saveSettingsCallback(); }
 
             _scene.InvalidateVisual();
         }
@@ -1244,145 +1417,117 @@ namespace Vesper.Widgets
             bool day = IsDaytime();
             _targetCatTier = -1;
             _eatSipTick = 0;
+            _exitFade = 1.0;
 
-            // 1. Genuine need: Hunger + Food in bowl -> pet walks over on its own!
+            // Optional autonomous stroll out through the open gate!
+            if (Settings.PetFreeRoam && st.GateOpen && !IsPetOutside && _rng.NextDouble() < 0.34)
+            {
+                _activity = PetActivity.WalkingToGate;
+                _targetX = 0.905;
+                _activityTimer = 9.0;
+                RebuildCareDock();
+                return;
+            }
+
             if (st.FoodBowlLevel > 6 && (st.Hunger < 70 || (st.Hunger < 92 && _rng.NextDouble() < 0.16)))
             {
                 _activity = PetActivity.Eating;
+                _birdOnSwing = false;
+                _birdRoomFlying = false;
                 _targetX = GetFoodBowlX(sp);
                 _activityTimer = 5.5 + _rng.NextDouble() * 2.5;
                 RebuildCareDock();
                 return;
             }
-
-            // 2. Genuine need: Thirst + Water in bowl -> pet walks over on its own!
             if (st.WaterBowlLevel > 6 && (st.Thirst < 70 || (st.Thirst < 92 && _rng.NextDouble() < 0.15)))
             {
                 _activity = PetActivity.Drinking;
+                _birdOnSwing = false;
+                _birdRoomFlying = false;
                 _targetX = GetWaterBowlX(sp);
                 _activityTimer = 4.6 + _rng.NextDouble() * 2.0;
                 RebuildCareDock();
                 return;
             }
-
-            // 3. Music reactivity (authentic head-bob, dancing, singing, tail-wags to actual beat!)
-            if (IsMusicActive() && _activity != PetActivity.Sleeping && _rng.NextDouble() < 0.48)
+            // Random flying & gliding across the room for Bird (just like others randomly walk!)
+            if (sp == PetSpecies.Bird && _rng.NextDouble() < 0.44)
+            {
+                _birdOnSwing = false;
+                _birdRoomFlying = true;
+                _birdFlyY = _petAnchorYNorm;
+                _birdFlyVx = 0;
+                _birdFlyVy = -0.08;
+                _birdGlideCycle = 0;
+                double pickSpot = _rng.NextDouble();
+                if (pickSpot < 0.25) { _birdFlyTargetX = 0.165; _birdFlyTargetY = 0.30; }       // swing area
+                else if (pickSpot < 0.48) { _birdFlyTargetX = 0.165; _birdFlyTargetY = 0.56; }  // stand bar
+                else if (pickSpot < 0.72) { _birdFlyTargetX = 0.32 + _rng.NextDouble() * 0.24; _birdFlyTargetY = 0.22 + _rng.NextDouble() * 0.20; } // across window sky
+                else { _birdFlyTargetX = 0.62 + _rng.NextDouble() * 0.18; _birdFlyTargetY = 0.24 + _rng.NextDouble() * 0.28; } // over lamp/picture
+                _activity = PetActivity.Walking;
+                _activityTimer = 6.0;
+                RebuildCareDock();
+                return;
+            }
+            if (IsMusicActive() && _activity != PetActivity.Sleeping && _rng.NextDouble() < 0.45)
             {
                 _activity = PetActivity.MusicVibing;
-                _targetX = (sp == PetSpecies.Bird) ? 0.175 : (0.34 + _rng.NextDouble() * 0.28);
+                _targetX = (sp == PetSpecies.Bird) ? 0.165 : (0.33 + _rng.NextDouble() * 0.25);
                 if (sp == PetSpecies.Bird) _birdOnSwing = (_rng.NextDouble() < 0.55);
                 _activityTimer = 6.5 + _rng.NextDouble() * 4.0;
                 RebuildCareDock();
                 return;
             }
-
-            // 4. Tiredness or cozy lights-out night -> sleep on bed / cat tree / floor cushion
             if (st.Energy < 34 || (!day && !st.LampOn && _rng.NextDouble() < 0.6))
             {
                 _activity = PetActivity.Sleeping;
                 if (sp == PetSpecies.Cat)
                 {
                     double pick = _rng.NextDouble();
-                    if (pick < 0.45) { _targetX = 0.165; _targetCatTier = 2; }
-                    else if (pick < 0.72) { _targetX = 0.155; _targetCatTier = 0; }
-                    else { _targetX = 0.55; _targetCatTier = -1; } // Cozy throw pillow near rug
+                    if (pick < 0.45) { _targetX = 0.16; _targetCatTier = 2; }
+                    else if (pick < 0.72) { _targetX = 0.148; _targetCatTier = 0; }
+                    else { _targetX = 0.52; _targetCatTier = -1; }
                 }
-                else if (sp == PetSpecies.Bird)
-                {
-                    _targetX = 0.175;
-                    _birdOnSwing = (_rng.NextDouble() < 0.35);
-                }
-                else
-                {
-                    _targetX = (_rng.NextDouble() < 0.68) ? GetBedHomeX(sp) : 0.55;
-                }
+                else if (sp == PetSpecies.Bird) { _targetX = 0.165; _birdOnSwing = (_rng.NextDouble() < 0.35); }
+                else { _targetX = (_rng.NextDouble() < 0.68) ? GetBedHomeX(sp) : 0.52; }
                 _activityTimer = 14.0 + _rng.NextDouble() * 10.0;
                 RebuildCareDock();
                 return;
             }
-
-            // 5. Sunbeam sunbathing when curtains are open during day
-            if (day && st.CurtainOpen && _rng.NextDouble() < 0.30)
+            if (day && st.CurtainOpen && _rng.NextDouble() < 0.28)
             {
                 _activity = PetActivity.Sunbathing;
-                _targetX = (sp == PetSpecies.Bird) ? 0.175 : (0.34 + _rng.NextDouble() * 0.16);
+                _targetX = (sp == PetSpecies.Bird) ? 0.165 : (0.32 + _rng.NextDouble() * 0.16);
                 _activityTimer = 8.0 + _rng.NextDouble() * 6.0;
                 RebuildCareDock();
                 return;
             }
-
-            // 6. Spontaneous play (toy / cat-tree pom-pom / bird swing / guinea pig popcorn)
-            if (st.Energy > 45 && _rng.NextDouble() < 0.24)
+            if (st.Energy > 45 && _rng.NextDouble() < 0.22)
             {
                 _activity = PetActivity.Playing;
-                if (sp == PetSpecies.Bird)
-                {
-                    _targetX = 0.175;
-                    _birdOnSwing = true;
-                    _birdSwingVel += (_rng.NextDouble() < 0.5 ? -1 : 1) * 4.5;
-                }
-                else if (sp == PetSpecies.Cat && _rng.NextDouble() < 0.35)
-                {
-                    _targetX = 0.21; // Bat dangling pom-pom!
-                }
-                else if (_toyVisible)
-                {
-                    _targetX = _toyX;
-                    _zoomieBurst = (_rng.NextDouble() < 0.35) ? 2.5 : 0;
-                }
-                else
-                {
-                    _targetX = 0.32 + _rng.NextDouble() * 0.34;
-                }
+                if (sp == PetSpecies.Bird) { _targetX = 0.165; _birdOnSwing = true; _birdSwingVel += (_rng.NextDouble() < 0.5 ? -1 : 1) * 4.5; }
+                else if (sp == PetSpecies.Cat && _rng.NextDouble() < 0.35) { _targetX = 0.205; }
+                else if (_toyVisible) { _targetX = _toyX; _zoomieBurst = (_rng.NextDouble() < 0.35) ? 2.5 : 0; }
+                else { _targetX = 0.30 + _rng.NextDouble() * 0.32; }
                 if (sp == PetSpecies.GuineaPig && _popcornY == 0) _popcornVy = -1.8;
                 _activityTimer = 5.5 + _rng.NextDouble() * 3.5;
                 RebuildCareDock();
                 return;
             }
 
-            // 7. Rich organic micro-behaviors (Grooming, Stretching, Sniffing, Curious, Walking, Idle)
             double r = _rng.NextDouble();
-            if (r < 0.18)
-            {
-                _activity = PetActivity.Grooming;
-                _activityTimer = 4.2 + _rng.NextDouble() * 2.5;
-            }
-            else if (r < 0.30 && sp != PetSpecies.Bird)
-            {
-                _activity = PetActivity.Stretching;
-                _activityTimer = 3.0 + _rng.NextDouble() * 1.4;
-            }
-            else if (r < 0.44 && sp != PetSpecies.Bird)
-            {
-                _activity = PetActivity.Sniffing;
-                _targetX = 0.28 + _rng.NextDouble() * 0.44;
-                _activityTimer = 4.0 + _rng.NextDouble() * 2.5;
-            }
-            else if (r < 0.58)
-            {
-                _activity = PetActivity.Curious;
-                _facingRight = _lastCursorNormX >= _petX;
-                _activityTimer = 2.8 + _rng.NextDouble() * 2.0;
-            }
-            else if (r < 0.80)
+            if (r < 0.15) { _activity = PetActivity.Grooming; _activityTimer = 4.2 + _rng.NextDouble() * 2.5; }
+            else if (r < 0.24 && sp == PetSpecies.Cat) { _activity = PetActivity.Kneading; _targetX = 0.52; _activityTimer = 4.5 + _rng.NextDouble() * 2.0; }
+            else if (r < 0.35 && sp != PetSpecies.Bird) { _activity = PetActivity.Stretching; _activityTimer = 3.0 + _rng.NextDouble() * 1.4; }
+            else if (r < 0.48 && sp != PetSpecies.Bird) { _activity = PetActivity.Sniffing; _targetX = 0.26 + _rng.NextDouble() * 0.42; _activityTimer = 4.0 + _rng.NextDouble() * 2.5; }
+            else if (r < 0.62) { _activity = PetActivity.Curious; _facingRight = _lastCursorNormX >= _petX; _activityTimer = 2.8 + _rng.NextDouble() * 2.0; }
+            else if (r < 0.82)
             {
                 _activity = PetActivity.Walking;
-                if (sp == PetSpecies.Bird)
-                {
-                    _birdOnSwing = (_rng.NextDouble() < 0.35);
-                    _targetX = 0.155 + _rng.NextDouble() * 0.04;
-                }
-                else
-                {
-                    _targetX = 0.26 + _rng.NextDouble() * 0.48;
-                }
+                if (sp == PetSpecies.Bird) { _birdOnSwing = (_rng.NextDouble() < 0.35); _targetX = _birdOnSwing ? 0.165 : (0.12 + _rng.NextDouble() * 0.09); }
+                else { _targetX = 0.25 + _rng.NextDouble() * 0.46; }
                 _activityTimer = 4.5 + _rng.NextDouble() * 3.5;
             }
-            else
-            {
-                _activity = PetActivity.Idle;
-                _activityTimer = 3.2 + _rng.NextDouble() * 3.0;
-            }
+            else { _activity = PetActivity.Idle; _activityTimer = 3.2 + _rng.NextDouble() * 3.0; }
             RebuildCareDock();
         }
 
@@ -1407,73 +1552,23 @@ namespace Vesper.Widgets
                 st.Hunger = Math.Max(18, st.Hunger - hrs * 1.9);
                 st.Thirst = Math.Max(18, st.Thirst - hrs * 2.3);
                 st.Happiness = Math.Max(20, st.Happiness - hrs * (sunActive ? 0.5 : 1.4));
-                if (_activity == PetActivity.Sleeping)
-                    st.Energy = Math.Min(100, st.Energy + hrs * 20.0);
-                else if (_activity == PetActivity.Playing)
-                    st.Energy = Math.Max(20, st.Energy - hrs * 3.8);
-                else
-                    st.Energy = Math.Max(22, st.Energy - hrs * 1.2);
+                if (_activity == PetActivity.Sleeping) st.Energy = Math.Min(100, st.Energy + hrs * 20.0);
+                else if (_activity == PetActivity.Playing) st.Energy = Math.Max(20, st.Energy - hrs * 3.8);
+                else st.Energy = Math.Max(22, st.Energy - hrs * 1.2);
 
-                if (sunActive)
-                {
-                    st.Sunlight = Math.Min(100, st.Sunlight + hrs * 24.0);
-                    st.PlantGrowth = Math.Min(100, st.PlantGrowth + hrs * 3.0);
-                }
-                else
-                {
-                    st.Sunlight = Math.Max(20, st.Sunlight - hrs * 0.9);
-                }
+                if (sunActive) { st.Sunlight = Math.Min(100, st.Sunlight + hrs * 24.0); st.PlantGrowth = Math.Min(100, st.PlantGrowth + hrs * 3.0); }
+                else st.Sunlight = Math.Max(20, st.Sunlight - hrs * 0.9);
             }
             st.LastUpdatedUtc = DateTime.UtcNow.ToString("o");
         }
 
-        private Color Blend(Color a, Color b, double t)
-        {
-            t = Math.Max(0.0, Math.Min(1.0, t));
-            return Color.FromRgb(
-                (byte)(a.R + (b.R - a.R) * t),
-                (byte)(a.G + (b.G - a.G) * t),
-                (byte)(a.B + (b.B - a.B) * t));
-        }
+        private static Brush Solid(Color c) { SolidColorBrush b = new SolidColorBrush(c); b.Freeze(); return b; }
+        private static Brush AlphaBrush(Color c, byte a) { SolidColorBrush b = new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B)); b.Freeze(); return b; }
 
-        private Color NightSafe(Color desired)
-        {
-            if (Theme.Id == "night-red")
-            {
-                double luma = (0.299 * desired.R + 0.587 * desired.G + 0.114 * desired.B) / 255.0;
-                return Blend(Theme.Background, Theme.TextPrimary, Math.Min(0.92, luma));
-            }
-            if (Theme.Id == "mono-ink")
-            {
-                byte m = (byte)(0.299 * desired.R + 0.587 * desired.G + 0.114 * desired.B);
-                return Color.FromRgb(m, m, m);
-            }
-            return desired;
-        }
-
-        private static Brush Solid(Color c)
-        {
-            SolidColorBrush b = new SolidColorBrush(c);
-            b.Freeze();
-            return b;
-        }
-
-        private static Brush AlphaBrush(Color c, byte a)
-        {
-            SolidColorBrush b = new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B));
-            b.Freeze();
-            return b;
-        }
-
-        // ---- Rendering Canvas ----
         private sealed class PetSceneCanvas : FrameworkElement
         {
             private readonly PetWidget _o;
-            public PetSceneCanvas(PetWidget owner)
-            {
-                _o = owner;
-                Cursor = Cursors.Hand;
-            }
+            public PetSceneCanvas(PetWidget owner) { _o = owner; Cursor = Cursors.Hand; }
 
             protected override void OnRender(DrawingContext dc)
             {
@@ -1488,106 +1583,215 @@ namespace Vesper.Widgets
                 double groundY = floorY + (h - floorY) * 0.25;
                 double s = Math.Max(0.42, Math.Min(1.55, Math.Min(w / 920.0, h / 560.0)));
 
-                // 1. Calm Wall & Floor Architecture
-                Color wallTop = _o.Blend(th.Background, th.Surface, 0.72);
-                Color wallBot = _o.Blend(th.Background, th.Surface, 0.42);
+                // 1. Soft Storybook Textured Wall & Wood Plank Floor
+                Color wallTop = PetRenderer.Blend(th.Background, th.Surface, 0.76);
+                Color wallBot = PetRenderer.Blend(th.Background, th.Surface, 0.44);
                 dc.DrawRectangle(new LinearGradientBrush(wallTop, wallBot, 90), null, new Rect(0, 0, w, floorY));
 
-                Color floorTop = _o.Blend(th.Background, th.FlipCardEdge, 0.45);
-                Color floorBot = _o.Blend(th.Background, th.Surface, 0.25);
+                Color floorTop = PetRenderer.Blend(th.Background, th.FlipCardEdge, 0.52);
+                Color floorBot = PetRenderer.Blend(th.Background, th.Surface, 0.24);
                 dc.DrawRectangle(new LinearGradientBrush(floorTop, floorBot, 90), null, new Rect(0, floorY, w, h - floorY));
 
-                Pen plankPen = new Pen(AlphaBrush(th.Border, 105), 1.0);
+                // Subtle plank seams & vertical staggered joints
+                Pen plankPen = new Pen(AlphaBrush(th.Border, 108), 1.0);
+                Pen grainPen = new Pen(AlphaBrush(th.TextMuted, 16), 0.9);
                 for (int i = 1; i <= 4; i++)
                 {
                     double py = floorY + (h - floorY) * (i * 0.21);
                     dc.DrawLine(plankPen, new Point(0, py), new Point(w, py));
+                    double jointX = ((i * 217) % 100) / 100.0 * w;
+                    dc.DrawLine(plankPen, new Point(jointX, py - (h - floorY) * 0.21), new Point(jointX, py));
+                    dc.DrawLine(grainPen, new Point(w * 0.08 * i, py - 6), new Point(w * (0.08 * i + 0.14), py - 6));
                 }
 
-                // Baseboard molding
-                dc.DrawRectangle(Solid(_o.Blend(th.Background, th.Border, 0.75)), null, new Rect(0, floorY - 6 * s, w, 7 * s));
-                dc.DrawLine(new Pen(AlphaBrush(th.TextMuted, 36), 1.0), new Point(0, floorY - 6 * s), new Point(w, floorY - 6 * s));
+                // Baseboard molding + soft top highlight
+                dc.DrawRectangle(Solid(PetRenderer.Blend(th.Background, th.Border, 0.78)), null, new Rect(0, floorY - 7 * s, w, 8 * s));
+                dc.DrawLine(new Pen(AlphaBrush(th.TextMuted, 42), 1.0), new Point(0, floorY - 7 * s), new Point(w, floorY - 7 * s));
 
-                // 2. Minimal Framed Wall Art (balanced on right wall)
-                DrawWallArt(dc, w * 0.67, h * 0.20, w * 0.092, h * 0.16, th, s);
+                // 2. Minimal Framed Wall Art
+                DrawWallArt(dc, w * 0.64, h * 0.20, w * 0.088, h * 0.16, th, s);
 
-                // 3. Window + Dynamic Sky + Weather + Curtains + Pull Cord + Sill Plant
-                Rect winRect = new Rect(w * 0.27, h * 0.13, w * 0.30, h * 0.37);
+                // 3. Window + Dynamic Sky + Condensation/Rain/Stars + Curtains + Pull Cord + Branching Plant
+                Rect winRect = new Rect(w * 0.27, h * 0.13, w * 0.29, h * 0.37);
                 _o._hitWindow = winRect;
                 DrawWindowAndCurtains(dc, winRect, th, st, s, w, h, floorY);
 
-                // 4. Soft Cozy Rug + Extra Floor Throw Pillow
+                // 4. Interactive Arched Wooden Pet Gate / Door (right wall!)
+                DrawPetGate(dc, w * 0.915, floorY, groundY, th, st, s);
+
+                // 5. Layered Woven Rug with Fringe & Stitched Throw Pillow
                 double rugW = w * 0.33;
                 double rugH = Math.Max(18, h * 0.09);
-                Rect rugRect = new Rect(w * 0.28, floorY + h * 0.06, rugW, rugH);
-                dc.DrawEllipse(AlphaBrush(_o.Blend(th.Surface, th.AccentDim, 0.75), 185), new Pen(AlphaBrush(th.Border, 150), 1.2), new Point(rugRect.X + rugRect.Width / 2, rugRect.Y + rugRect.Height / 2), rugRect.Width / 2, rugRect.Height / 2);
-                dc.DrawEllipse(null, new Pen(AlphaBrush(th.Accent, 52), 1.0), new Point(rugRect.X + rugRect.Width / 2, rugRect.Y + rugRect.Height / 2), rugRect.Width * 0.42, rugRect.Height * 0.38);
+                Rect rugRect = new Rect(w * 0.275, floorY + h * 0.06, rugW, rugH);
+                Point rc = new Point(rugRect.X + rugRect.Width / 2, rugRect.Y + rugRect.Height / 2);
+                // Soft fringe edges
+                Pen fringeP = new Pen(AlphaBrush(th.TextMuted, 60), Math.Max(1.0, 1.4 * s));
+                for (int fi = -3; fi <= 3; fi++)
+                {
+                    double fy = rc.Y + fi * (rugH * 0.09);
+                    dc.DrawLine(fringeP, new Point(rugRect.X - 6 * s, fy), new Point(rugRect.X + 4 * s, fy));
+                    dc.DrawLine(fringeP, new Point(rugRect.Right - 4 * s, fy), new Point(rugRect.Right + 6 * s, fy));
+                }
+                dc.DrawEllipse(AlphaBrush(PetRenderer.Blend(th.Surface, th.AccentDim, 0.78), 192), new Pen(AlphaBrush(th.Border, 155), 1.3), rc, rugRect.Width / 2, rugRect.Height / 2);
+                dc.DrawEllipse(null, new Pen(AlphaBrush(th.Accent, 55), 1.1) { DashStyle = new DashStyle(new double[] { 4, 3 }, 0) }, rc, rugRect.Width * 0.43, rugRect.Height * 0.38);
 
-                // Cozy floor throw pillow on right edge of rug
-                double pxPillow = w * 0.54;
-                double pyPillow = groundY - 4 * s;
-                dc.DrawRoundedRectangle(Solid(_o.Blend(th.SurfaceHover, th.AccentDim, 0.68)), new Pen(Solid(th.Border), 1.0), new Rect(pxPillow - 24 * s, pyPillow - 10 * s, 48 * s, 16 * s), 8 * s, 8 * s);
-                dc.DrawEllipse(AlphaBrush(th.Accent, 95), null, new Point(pxPillow, pyPillow - 2 * s), 3.0 * s, 2.0 * s);
+                // Cozy stitched throw pillow (compresses under pet weight!)
+                double pxP = w * 0.52;
+                double pIndent = (Math.Abs(_o._petX - 0.52) < 0.06) ? _o._cushionIndent * 3.5 * s : 0;
+                double pyP = groundY - 4 * s + pIndent;
+                dc.DrawEllipse(AlphaBrush(Colors.Black, 48), null, new Point(pxP, groundY + 1 * s), 25 * s, 5 * s);
+                dc.DrawRoundedRectangle(Solid(PetRenderer.Blend(th.SurfaceHover, th.AccentDim, 0.72)), new Pen(Solid(th.Border), 1.1), new Rect(pxP - 25 * s, pyP - 10 * s, 50 * s, 16 * s - pIndent * 0.5), 8 * s, 8 * s);
+                dc.DrawEllipse(AlphaBrush(th.Accent, 115), null, new Point(pxP, pyP - 2 * s), 3.0 * s, 2.0 * s);
 
-                // 5. Vintage Corner Speaker (pulses subtly to real bass audio!)
-                DrawSpeaker(dc, w * 0.80, groundY, th, s);
+                // 6. Vintage Corner Speaker (bass-pulsing!)
+                DrawSpeaker(dc, w * 0.745, groundY, th, s);
 
-                // 6. Floor Lamp (far right, curved swan-neck arm)
-                DrawFloorLamp(dc, w * 0.895, groundY, th, st.LampOn, s);
+                // 7. Curved Swan-Neck Floor Lamp (ambient floor light cone!)
+                DrawFloorLamp(dc, w * 0.825, groundY, th, st.LampOn, s);
 
-                // 7. Little Floor Watering Can (next to plant/rug side, clickable!)
-                DrawWateringCan(dc, w * 0.265, groundY, th, s);
+                // 8. Clickable Watering Can
+                DrawWateringCan(dc, w * 0.258, groundY, th, s);
 
-                // 8. Food & Water Bowls (show real fill levels!)
+                // 9. Ceramic Food & Water Bowls
                 DrawBowls(dc, w, floorY + h * 0.075, sp, st, th, s);
 
-                // 9. Dedicated Species Bed / Cat Tree / Bird Cage & Swing
+                // 10. Dedicated Species Furniture (Cat tree, Dog bed + bone, Bird cage + swing + door hatch, Hideout, Nest)
                 DrawSpeciesFurniture(dc, sp, w, floorY, th, s);
 
-                // 10. Resting / tossed / draggable Toy
+                // 11. Resting / tossed / draggable Toy (bigger realistic ball + drag stays glued to cursor!)
                 if (_o._toyVisible && sp != PetSpecies.Bird)
                 {
-                    DrawToy(dc, w * _o._toyX, _o._toyBouncing ? h * _o._toyY : groundY - 7 * s, sp, th, s);
+                    double toyR = 13.5 * s;
+                    double ty = (_o._toyBouncing || _o._isDraggingToy) ? (h * _o._toyY) : (groundY - toyR);
+                    // Soft floor shadow directly underneath ball shrinking with altitude
+                    double altFrac = Math.Max(0.28, Math.Min(1.0, 1.0 - Math.Max(0, (groundY - toyR) - ty) / 220.0));
+                    dc.DrawEllipse(AlphaBrush(Colors.Black, (byte)(68 * altFrac)), null, new Point(w * _o._toyX, groundY + 1.5 * s), toyR * 0.95 * altFrac, 4.2 * s * altFrac);
+                    DrawToy(dc, w * _o._toyX, ty, sp, th, s, toyR);
+                }
+                else
+                    _o._hitToy = Rect.Empty;
+
+                // 12. Pet (drawn via Soft Storybook 2D PetRenderer!)
+                if (!_o.IsPetOutside)
+                {
+                    double petPx = w * _o._petX;
+                    // When bird is perched on the swing, lock X squarely to the swinging wooden bar!
+                    if (sp == PetSpecies.Bird && _o._birdOnSwing && !_o._isDraggingPet && _o._activity != PetActivity.WalkingToGate)
+                    {
+                        double swDisp = Math.Sin(_o._birdSwingPos) * 14 * s;
+                        petPx = w * 0.165 + swDisp;
+                    }
+                    double basePetPy = GetPetAnchorY(sp, w, h, floorY, s);
+                    double drawPetPy = basePetPy + _o._petYOffset + _o._popcornY * s;
+                    _o._petAnchorYNorm = drawPetPy / Math.Max(1.0, h);
+                    _o._hitPet = new Rect(petPx - 58 * s, drawPetPy - 74 * s, 116 * s, 90 * s);
+
+                    dc.PushOpacity(_o._exitFade);
+                    if (sp != PetSpecies.Bird)
+                    {
+                        double liftFactor = Math.Max(0.32, 1.0 - Math.Abs(_o._petYOffset) / 220.0);
+                        dc.DrawEllipse(AlphaBrush(Colors.Black, (byte)(72 * liftFactor)), null, new Point(petPx, basePetPy + 4 * s), 32 * s * liftFactor, 6.5 * s * liftFactor);
+                    }
+
+                    bool day = _o.IsDaytime();
+                    double rimAlpha = (st.CurtainOpen && day) ? 0.85 : (st.LampOn ? 0.55 : 0.15);
+                    Color rimColor = (st.CurtainOpen && day)
+                        ? PetRenderer.NightSafe(th, _o.IsGoldenHour() ? Color.FromRgb(236, 178, 114) : Color.FromRgb(238, 222, 182))
+                        : PetRenderer.NightSafe(th, Color.FromRgb(232, 188, 122));
+
+                    double squashX = 1.0 + _o._landingSquash * 0.14 - (_o._isDraggingPet ? 0.08 : 0);
+                    double squashY = 1.0 - _o._landingSquash * 0.12 + (_o._isDraggingPet ? 0.11 : 0);
+                    double dragSway = _o._isDraggingPet ? Math.Sin(_o._animTime * 10.0) * 6.0 : 0;
+
+                    PetRenderer.DrawPet(
+                        dc, sp, _o._rig, th, st, _o.MapPose(),
+                        petPx, drawPetPy, s * 1.24, _o._facingRight,
+                        _o._animTime, _o._musicEnergy, _o._smoothBass, _o._beatPulse,
+                        _o._isBlinking, squashX, squashY, dragSway, rimAlpha, rimColor);
+
+                    if (!_o._isDraggingPet)
+                        DrawMoodBubble(dc, petPx, drawPetPy - 74 * s, th, st, s);
+                    dc.Pop();
                 }
                 else
                 {
-                    _o._hitToy = Rect.Empty;
+                    _o._hitPet = Rect.Empty;
                 }
-
-                // 11. Pet Position, Shadow & Drawing (with drag-lift offset & squash/stretch!)
-                double petPx = w * _o._petX;
-                double basePetPy = GetPetAnchorY(sp, w, h, floorY, s);
-                double drawPetPy = basePetPy + _o._petYOffset + _o._popcornY * s;
-                _o._petAnchorYNorm = drawPetPy / Math.Max(1.0, h);
-                _o._hitPet = new Rect(petPx - 58 * s, drawPetPy - 74 * s, 116 * s, 90 * s);
-
-                // Shadow stays anchored on surface beneath pet and shrinks as pet lifts!
-                if (sp != PetSpecies.Bird)
-                {
-                    double liftFactor = Math.Max(0.32, 1.0 - Math.Abs(_o._petYOffset) / 220.0);
-                    dc.DrawEllipse(AlphaBrush(Colors.Black, (byte)(68 * liftFactor)), null, new Point(petPx, basePetPy + 4 * s), 30 * s * liftFactor, 6.2 * s * liftFactor);
-                }
-
-                DrawPet(dc, sp, petPx, drawPetPy, th, st, s);
-
-                // 12. Subtle Mood Thought Bubble (only when something genuinely needs care)
-                if (!_o._isDraggingPet)
-                    DrawMoodBubble(dc, petPx, drawPetPy - 72 * s, th, st, s);
 
                 // 13. Floating Particles
                 DrawParticles(dc, w, h, th, s);
             }
 
-            private static void GetBirdCageMetrics(double w, double h, double floorY, double s, out double cx, out double groundY, out double cageTop, out double cageW, out double cageH, out double perchY)
+            private static StreamGeometry MakeArchDoorGeo(double left, double top, double w, double h)
             {
-                cx = w * 0.175;
-                groundY = floorY + (h - floorY) * 0.25;
-                cageW = 124 * s;
-                cageH = 152 * s;
-                double cageBottom = Math.Min(floorY - 22 * s, h * 0.56);
-                cageTop = Math.Max(h * 0.17, cageBottom - cageH);
-                cageH = cageBottom - cageTop;
-                perchY = cageBottom - 54 * s;
+                double archH = Math.Min(h * 0.42, w * 0.5);
+                StreamGeometry g = new StreamGeometry();
+                using (StreamGeometryContext ctx = g.Open())
+                {
+                    ctx.BeginFigure(new Point(left, top + h), true, true);
+                    ctx.LineTo(new Point(left, top + archH), true, false);
+                    ctx.BezierTo(
+                        new Point(left, top),
+                        new Point(left + w, top),
+                        new Point(left + w, top + archH),
+                        true, false);
+                    ctx.LineTo(new Point(left + w, top + h), true, false);
+                }
+                g.Freeze();
+                return g;
+            }
+
+            private void DrawPetGate(DrawingContext dc, double cx, double floorY, double groundY, ThemePalette th, PetState st, double s)
+            {
+                double dw = 50 * s;
+                double dh = 74 * s;
+                double bottomY = floorY + 2 * s;
+                double topY = bottomY - dh;
+                Rect frame = new Rect(cx - dw / 2, topY, dw, dh);
+                _o._hitGate = new Rect(frame.X - 10 * s, frame.Y - 10 * s, frame.Width + 20 * s, frame.Height + 24 * s);
+
+                Color trimC = PetRenderer.Blend(th.Surface, th.FlipCardEdge, 0.85);
+                Color woodC = PetRenderer.NightSafe(th, Color.FromRgb(94, 70, 52));
+                Color darkHall = PetRenderer.Blend(th.Background, Colors.Black, 0.48);
+
+                // Flat-bottomed arched wooden casing seated directly on baseboard / floor!
+                StreamGeometry casingGeo = MakeArchDoorGeo(frame.X - 5 * s, frame.Y - 5 * s, frame.Width + 10 * s, frame.Height + 5 * s);
+                dc.DrawGeometry(Solid(trimC), new Pen(Solid(th.Border), 1.3), casingGeo);
+
+                // Dark hallway doorway opening
+                StreamGeometry holeGeo = MakeArchDoorGeo(frame.X, frame.Y, frame.Width, frame.Height);
+                dc.DrawGeometry(Solid(darkHall), null, holeGeo);
+
+                // Soft glow threshold sliver when gate is open
+                double openF = Math.Max(0.0, Math.Min(1.0, _o._gateAnim));
+                if (openF > 0.08)
+                {
+                    StreamGeometry light = new StreamGeometry();
+                    using (StreamGeometryContext ctx = light.Open())
+                    {
+                        ctx.BeginFigure(new Point(frame.X + 2 * s, bottomY), true, true);
+                        ctx.LineTo(new Point(frame.Right - 2 * s, bottomY), true, false);
+                        ctx.LineTo(new Point(frame.Right + 12 * s, groundY + 4 * s), true, false);
+                        ctx.LineTo(new Point(frame.X - 20 * s, groundY + 4 * s), true, false);
+                    }
+                    light.Freeze();
+                    dc.DrawGeometry(new LinearGradientBrush(Color.FromArgb((byte)(openF * 34), th.Accent.R, th.Accent.G, th.Accent.B), Color.FromArgb(0, th.Accent.R, th.Accent.G, th.Accent.B), 90), null, light);
+                }
+
+                // Swinging flat-bottomed arched wooden door leaf hinged on left
+                double leafW = Math.Max(5.5 * s, frame.Width * (1.0 - openF * 0.78));
+                StreamGeometry leafGeo = MakeArchDoorGeo(frame.X, frame.Y, leafW, frame.Height);
+                dc.DrawGeometry(new LinearGradientBrush(woodC, PetRenderer.Blend(woodC, th.Background, 0.35), 90), new Pen(Solid(th.Border), 1.1), leafGeo);
+
+                if (leafW > 20 * s)
+                {
+                    dc.DrawRoundedRectangle(null, new Pen(AlphaBrush(th.Background, 115), 1.0), new Rect(frame.X + 6 * s, frame.Y + 28 * s, leafW - 12 * s, frame.Height - 36 * s), 3 * s, 3 * s);
+                    dc.DrawEllipse(Solid(th.Accent), null, new Point(frame.X + leafW - 8 * s, frame.Y + frame.Height * 0.56), 2.8 * s, 2.8 * s);
+                    dc.DrawEllipse(AlphaBrush(th.Accent, 130), null, new Point(frame.X + leafW * 0.5, frame.Y + 17 * s), 3.4 * s, 3.4 * s);
+                }
+
+                // Subtle wooden threshold sill plank resting flush on floor line
+                dc.DrawRoundedRectangle(Solid(PetRenderer.Blend(trimC, th.AccentDim, 0.4)), new Pen(Solid(th.Border), 1.0), new Rect(frame.X - 8 * s, bottomY - 1 * s, frame.Width + 16 * s, Math.Max(4.5, 6 * s)), 2 * s, 2 * s);
             }
 
             private double GetPetAnchorY(PetSpecies sp, double w, double h, double floorY, double s)
@@ -1596,18 +1800,35 @@ namespace Vesper.Widgets
                 double groundY = floorY + (h - floorY) * 0.25;
                 if (sp == PetSpecies.Bird)
                 {
-                    double cx, gy, cageTop, cageW, cageH, perchY;
-                    GetBirdCageMetrics(w, h, floorY, s, out cx, out gy, out cageTop, out cageW, out cageH, out perchY);
+                    if (_o._birdRoomFlying)
+                        return h * _o._birdFlyY;
+                    if (_o._activity == PetActivity.WalkingToGate)
+                        return h * 0.66 - Math.Sin(_o._animTime * 18.0) * 6 * s;
+                    if (_o._isDraggingPet)
+                        return GetBirdStandAnchorY(w, h, floorY, s);
+                    // Smoothly fly down to the floor mat bowls when eating/drinking!
+                    if (_o._petX > 0.38 && (_o._activity == PetActivity.Eating || _o._activity == PetActivity.Drinking))
+                        return floorY + h * 0.085 - 12.5 * ps;
+                    double cx, gy, barY, swY, hw;
+                    GetBirdStandMetrics(w, h, floorY, s, out cx, out gy, out barY, out swY, out hw);
                     if (_o._birdOnSwing)
-                        return cageTop + 56 * s - 10 * ps + Math.Abs(_o._birdSwingPos) * 2.5 * s;
-                    double hop = Math.Abs(Math.Sin(_o._animTime * 4.5)) * (_o._activity == PetActivity.Walking ? 8 * s : 1.5 * s);
-                    return perchY - 12.0 * ps - hop;
+                        return swY - 12.2 * ps + Math.Abs(_o._birdSwingPos) * 2.2 * s;
+                    // Smooth parabolic flight arc between stand and floor bowls
+                    double tFloor = Math.Max(0.0, Math.Min(1.0, (_o._petX - 0.22) / 0.16));
+                    if (tFloor > 0.01)
+                    {
+                        double standY = barY - 12.5 * ps;
+                        double flY = floorY + h * 0.085 - 12.5 * ps;
+                        return standY + (flY - standY) * tFloor - Math.Sin(tFloor * Math.PI) * 18 * s;
+                    }
+                    double hop = Math.Abs(Math.Sin(_o._animTime * 4.5)) * (_o._activity == PetActivity.Walking ? 6 * s : 1.2 * s);
+                    return barY - 12.5 * ps - hop;
                 }
                 if (sp == PetSpecies.Cat && _o._catPerchTier >= 0)
                 {
                     if (_o._catPerchTier == 2) return groundY - 138 * s;
                     if (_o._catPerchTier == 1) return groundY - 82 * s;
-                    return groundY - 18 * s; // inside lower cubby
+                    return groundY - 18 * s;
                 }
                 return floorY + h * 0.085;
             }
@@ -1618,7 +1839,7 @@ namespace Vesper.Widgets
                 Rect r = new Rect(x, y, aw, ah);
                 dc.DrawRoundedRectangle(Solid(th.FlipCard), new Pen(Solid(th.Border), Math.Max(1.5, 2.5 * s)), r, 4 * s, 4 * s);
                 Rect inner = new Rect(x + 6 * s, y + 6 * s, Math.Max(4, aw - 12 * s), Math.Max(4, ah - 12 * s));
-                dc.DrawRectangle(Solid(_o.Blend(th.Background, th.SurfaceHover, 0.7)), null, inner);
+                dc.DrawRectangle(Solid(PetRenderer.Blend(th.Background, th.SurfaceHover, 0.7)), null, inner);
                 double moonR = Math.Max(4, Math.Min(inner.Width, inner.Height) * 0.16);
                 dc.DrawEllipse(AlphaBrush(th.Accent, 140), null, new Point(inner.X + inner.Width * 0.65, inner.Y + inner.Height * 0.32), moonR, moonR);
 
@@ -1637,40 +1858,31 @@ namespace Vesper.Widgets
 
             private void DrawSpeaker(DrawingContext dc, double cx, double groundY, ThemePalette th, double s)
             {
-                double sw = 38 * s;
-                double sh = 54 * s;
+                double sw = 36 * s;
+                double sh = 50 * s;
                 Rect r = new Rect(cx - sw / 2, groundY - sh, sw, sh);
                 _o._hitSpeaker = new Rect(r.X - 6 * s, r.Y - 6 * s, r.Width + 12 * s, r.Height + 12 * s);
-
-                // Subtle bass glow halo when audio is pulsing
                 if (_o._smoothBass > 0.12f)
                 {
                     byte ga = (byte)Math.Min(75, _o._smoothBass * 75);
                     dc.DrawEllipse(new RadialGradientBrush(Color.FromArgb(ga, th.Accent.R, th.Accent.G, th.Accent.B), Color.FromArgb(0, th.Accent.R, th.Accent.G, th.Accent.B)), null, new Point(cx, groundY - sh * 0.48), sw * 1.45, sh * 0.9);
                 }
-
-                // Wooden/minimal cabinet
-                dc.DrawRoundedRectangle(Solid(_o.Blend(th.FlipCard, th.AccentDim, 0.35)), new Pen(Solid(th.Border), 1.3), r, 6 * s, 6 * s);
-                // Top tweeter
-                dc.DrawEllipse(Solid(th.Background), new Pen(Solid(th.Border), 0.9), new Point(cx, r.Y + sh * 0.25), 5.5 * s, 5.5 * s);
-                // Main woofer pulsing live to bass!
+                dc.DrawRoundedRectangle(Solid(PetRenderer.Blend(th.FlipCard, th.AccentDim, 0.38)), new Pen(Solid(th.Border), 1.3), r, 6 * s, 6 * s);
+                dc.DrawEllipse(Solid(th.Background), new Pen(Solid(th.Border), 0.9), new Point(cx, r.Y + sh * 0.25), 5.0 * s, 5.0 * s);
                 double pulse = 1.0 + _o._smoothBass * 0.18 + _o._beatPulse * 0.08;
-                double wr = 11.5 * s * pulse;
+                double wr = 10.5 * s * pulse;
                 dc.DrawEllipse(Solid(th.Background), new Pen(AlphaBrush(th.TextMuted, 130), 1.1), new Point(cx, r.Y + sh * 0.66), wr, wr);
-                dc.DrawEllipse(Solid(th.FlipCardEdge), null, new Point(cx, r.Y + sh * 0.66), 4.5 * s * pulse, 4.5 * s * pulse);
-                // Tiny glowing status LED
+                dc.DrawEllipse(Solid(th.FlipCardEdge), null, new Point(cx, r.Y + sh * 0.66), 4.0 * s * pulse, 4.0 * s * pulse);
                 dc.DrawEllipse(Solid(_o.IsMusicActive() ? th.Accent : th.TextMuted), null, new Point(cx + sw * 0.3, r.Y + 7 * s), 1.6 * s, 1.6 * s);
             }
 
             private void DrawWateringCan(DrawingContext dc, double cx, double groundY, ThemePalette th, double s)
             {
-                Color canC = _o.NightSafe(Color.FromRgb(118, 146, 128));
+                Color canC = PetRenderer.NightSafe(th, Color.FromRgb(118, 146, 128));
                 _o._hitCan = new Rect(cx - 16 * s, groundY - 26 * s, 32 * s, 28 * s);
-                // Body
+                dc.DrawEllipse(AlphaBrush(Colors.Black, 48), null, new Point(cx, groundY + 1 * s), 12 * s, 3.2 * s);
                 dc.DrawRoundedRectangle(Solid(canC), new Pen(AlphaBrush(th.Background, 140), 1.0), new Rect(cx - 9 * s, groundY - 15 * s, 16 * s, 14 * s), 3 * s, 3 * s);
-                // Spout
                 dc.DrawLine(new Pen(Solid(canC), Math.Max(2.0, 2.8 * s)) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, new Point(cx + 6 * s, groundY - 6 * s), new Point(cx + 15 * s, groundY - 16 * s));
-                // Handle arc
                 StreamGeometry hnd = new StreamGeometry();
                 using (StreamGeometryContext ctx = hnd.Open())
                 {
@@ -1681,59 +1893,181 @@ namespace Vesper.Widgets
                 dc.DrawGeometry(null, new Pen(Solid(canC), Math.Max(1.4, 2.0 * s)), hnd);
             }
 
+            private static void SampleSkyPalette(double hour, out Color skyTop, out Color skyBot, out Color beamC, out double beamAlphaFrac, out double sunVis, out double moonVis, out double starVis)
+            {
+                // Continuous 24-hour sky keyframes (low-glare, calm Soft Storybook 2D tones!)
+                double[] ks = new double[] { 0.0, 4.5, 5.75, 6.75, 9.0, 13.0, 16.0, 17.75, 19.0, 20.5, 24.0 };
+                Color[] tops = new Color[]
+                {
+                    Color.FromRgb(9, 12, 22),   // 00:00 Midnight
+                    Color.FromRgb(14, 17, 30),  // 04:30 Late night
+                    Color.FromRgb(42, 36, 58),  // 05:45 Pre-dawn
+                    Color.FromRgb(64, 72, 98),  // 06:45 Sunrise
+                    Color.FromRgb(54, 82, 114), // 09:00 Morning
+                    Color.FromRgb(60, 92, 122), // 13:00 Midday
+                    Color.FromRgb(68, 86, 110), // 16:00 Late afternoon
+                    Color.FromRgb(68, 52, 70),  // 17:45 Golden sunset
+                    Color.FromRgb(32, 32, 54),  // 19:00 Twilight dusk
+                    Color.FromRgb(12, 15, 26),  // 20:30 Night
+                    Color.FromRgb(9, 12, 22)    // 24:00 Midnight
+                };
+                Color[] bots = new Color[]
+                {
+                    Color.FromRgb(20, 24, 36),   // 00:00
+                    Color.FromRgb(32, 30, 46),   // 04:30
+                    Color.FromRgb(108, 78, 86),  // 05:45
+                    Color.FromRgb(186, 124, 88), // 06:45
+                    Color.FromRgb(126, 148, 164),// 09:00
+                    Color.FromRgb(142, 158, 168),// 13:00
+                    Color.FromRgb(168, 140, 112),// 16:00
+                    Color.FromRgb(184, 106, 78), // 17:45
+                    Color.FromRgb(82, 62, 86),   // 19:00
+                    Color.FromRgb(26, 28, 42),   // 20:30
+                    Color.FromRgb(20, 24, 36)    // 24:00
+                };
+                Color[] beams = new Color[]
+                {
+                    Color.FromRgb(136, 152, 184), // 00:00 moon
+                    Color.FromRgb(140, 150, 180), // 04:30
+                    Color.FromRgb(188, 146, 134), // 05:45
+                    Color.FromRgb(230, 168, 114), // 06:45 sunrise
+                    Color.FromRgb(224, 212, 182), // 09:00 morning
+                    Color.FromRgb(232, 222, 198), // 13:00 midday
+                    Color.FromRgb(230, 188, 136), // 16:00 afternoon
+                    Color.FromRgb(226, 146, 98),  // 17:45 sunset
+                    Color.FromRgb(152, 132, 166), // 19:00 dusk
+                    Color.FromRgb(136, 152, 184), // 20:30
+                    Color.FromRgb(136, 152, 184)  // 24:00
+                };
+                double[] bAlpha = new double[] { 0.06, 0.06, 0.09, 0.17, 0.16, 0.15, 0.17, 0.19, 0.10, 0.06, 0.06 };
+                double[] sVis   = new double[] { 0.0,  0.0,  0.15, 0.90, 1.0,  1.0,  1.0,  0.90, 0.10, 0.0,  0.0 };
+                double[] mVis   = new double[] { 1.0,  0.95, 0.25, 0.0,  0.0,  0.0,  0.0,  0.05, 0.65, 1.0,  1.0 };
+                double[] stVis  = new double[] { 1.0,  0.90, 0.25, 0.0,  0.0,  0.0,  0.0,  0.0,  0.45, 0.95, 1.0 };
+
+                double h = hour % 24.0;
+                if (h < 0) h += 24.0;
+                int seg = 0;
+                for (int i = 0; i < ks.Length - 1; i++)
+                    if (h >= ks[i] && h <= ks[i + 1]) { seg = i; break; }
+                double t = (h - ks[seg]) / Math.Max(0.001, ks[seg + 1] - ks[seg]);
+                skyTop = PetRenderer.Blend(tops[seg], tops[seg + 1], t);
+                skyBot = PetRenderer.Blend(bots[seg], bots[seg + 1], t);
+                beamC = PetRenderer.Blend(beams[seg], beams[seg + 1], t);
+                beamAlphaFrac = bAlpha[seg] + (bAlpha[seg + 1] - bAlpha[seg]) * t;
+                sunVis = sVis[seg] + (sVis[seg + 1] - sVis[seg]) * t;
+                moonVis = mVis[seg] + (mVis[seg + 1] - mVis[seg]) * t;
+                starVis = stVis[seg] + (stVis[seg + 1] - stVis[seg]) * t;
+            }
+
             private void DrawWindowAndCurtains(DrawingContext dc, Rect r, ThemePalette th, PetState st, double s, double fullW, double fullH, double floorY)
             {
-                bool day = _o.IsDaytime();
-                bool golden = _o.IsGoldenHour();
+                DateTime now = DateTime.Now;
+                double hourFloat = now.Hour + now.Minute / 60.0 + now.Second / 3600.0;
+                bool rain = _o.IsRaining();
+                bool snow = _o.IsSnowing();
+                bool fog = _o.IsFoggy();
+                bool overcast = _o.Settings.PetSyncWeather && _o._weather != null && _o._weather.HasData &&
+                                (_o._weather.WeatherCode == 3 || _o._weather.WeatherCode == 2 || rain || snow || fog);
 
-                dc.DrawRoundedRectangle(Solid(_o.Blend(th.Background, th.Border, 0.9)), new Pen(Solid(th.FlipCardEdge), Math.Max(1.5, 2.2 * s)), new Rect(r.X - 6 * s, r.Y - 6 * s, r.Width + 12 * s, r.Height + 12 * s), 8 * s, 8 * s);
+                Color rawTop, rawBot, rawBeam;
+                double beamAlphaFrac, sunVis, moonVis, starVis;
+                SampleSkyPalette(hourFloat, out rawTop, out rawBot, out rawBeam, out beamAlphaFrac, out sunVis, out moonVis, out starVis);
 
-                Color skyTop = day ? (golden ? Color.FromRgb(66, 48, 52) : Color.FromRgb(56, 74, 96)) : Color.FromRgb(10, 12, 20);
-                Color skyBot = day ? (golden ? Color.FromRgb(142, 92, 62) : Color.FromRgb(124, 134, 130)) : Color.FromRgb(22, 24, 34);
-                skyTop = _o.NightSafe(skyTop);
-                skyBot = _o.NightSafe(skyBot);
+                // Gently soften sky for clouds/rain/fog while keeping real time-of-day unmistakably visible!
+                if (overcast)
+                {
+                    Color mist = Color.FromRgb(102, 108, 118);
+                    double dim = (rain || fog) ? 0.42 : 0.25;
+                    rawTop = PetRenderer.Blend(rawTop, PetRenderer.Blend(rawTop, mist, 0.45), dim);
+                    rawBot = PetRenderer.Blend(rawBot, PetRenderer.Blend(rawBot, mist, 0.45), dim);
+                    sunVis *= (rain || fog) ? 0.25 : 0.55;
+                    moonVis *= (rain || fog) ? 0.30 : 0.65;
+                    starVis *= 0.20;
+                    beamAlphaFrac *= 0.55;
+                }
+
+                bool day = sunVis > 0.35;
+                Color skyTop = PetRenderer.NightSafe(th, rawTop);
+                Color skyBot = PetRenderer.NightSafe(th, rawBot);
+
+                dc.DrawRoundedRectangle(Solid(PetRenderer.Blend(th.Background, th.Border, 0.9)), new Pen(Solid(th.FlipCardEdge), Math.Max(1.5, 2.2 * s)), new Rect(r.X - 6 * s, r.Y - 6 * s, r.Width + 12 * s, r.Height + 12 * s), 8 * s, 8 * s);
 
                 dc.PushClip(new RectangleGeometry(r, 4 * s, 4 * s));
                 dc.DrawRectangle(new LinearGradientBrush(skyTop, skyBot, 90), null, r);
 
-                if (day)
+                // Subtle stars + fireflies smoothly fading in at dusk & out at dawn!
+                if (starVis > 0.05)
                 {
-                    double sx = r.X + r.Width * 0.34;
-                    double sy = r.Y + r.Height * (golden ? 0.62 : 0.31);
-                    double sr = Math.Max(9, r.Height * 0.095);
-                    Color sunC = _o.NightSafe(golden ? Color.FromRgb(226, 168, 108) : Color.FromRgb(234, 212, 162));
-                    dc.DrawEllipse(new RadialGradientBrush(Color.FromArgb(105, sunC.R, sunC.G, sunC.B), Color.FromArgb(0, sunC.R, sunC.G, sunC.B)), null, new Point(sx, sy), sr * 3.0, sr * 3.0);
-                    dc.DrawEllipse(new RadialGradientBrush(Color.FromArgb(245, sunC.R, sunC.G, sunC.B), Color.FromArgb(195, sunC.R, sunC.G, sunC.B)), null, new Point(sx, sy), sr, sr);
-                    double cxOff = (Math.Sin(_o._animTime * 0.08) * 0.09 + 0.68) * r.Width;
-                    double cyBase = r.Y + r.Height * 0.43;
-                    Brush cb = AlphaBrush(_o.NightSafe(Color.FromRgb(210, 206, 198)), 48);
-                    double cw = r.Width * 0.24;
-                    double ch = r.Height * 0.055;
-                    StreamGeometry cloud = new StreamGeometry();
-                    using (StreamGeometryContext ctx = cloud.Open())
-                    {
-                        ctx.BeginFigure(new Point(r.X + cxOff - cw * 0.5, cyBase + ch * 0.45), true, true);
-                        ctx.BezierTo(new Point(r.X + cxOff - cw * 0.55, cyBase - ch * 0.6), new Point(r.X + cxOff - cw * 0.25, cyBase - ch * 0.8), new Point(r.X + cxOff - cw * 0.14, cyBase - ch * 0.35), true, false);
-                        ctx.BezierTo(new Point(r.X + cxOff - cw * 0.04, cyBase - ch * 1.45), new Point(r.X + cxOff + cw * 0.24, cyBase - ch * 1.35), new Point(r.X + cxOff + cw * 0.28, cyBase - ch * 0.25), true, false);
-                        ctx.BezierTo(new Point(r.X + cxOff + cw * 0.48, cyBase - ch * 0.35), new Point(r.X + cxOff + cw * 0.56, cyBase + ch * 0.35), new Point(r.X + cxOff + cw * 0.44, cyBase + ch * 0.45), true, false);
-                    }
-                    cloud.Freeze();
-                    dc.DrawGeometry(cb, null, cloud);
-                }
-                else
-                {
-                    double mx = r.X + r.Width * 0.72;
-                    double my = r.Y + r.Height * 0.28;
-                    double mr = Math.Max(8, r.Height * 0.09);
-                    Color moonC = _o.NightSafe(Color.FromRgb(208, 202, 188));
-                    dc.DrawEllipse(AlphaBrush(moonC, 215), null, new Point(mx, my), mr, mr);
-                    dc.DrawEllipse(Solid(skyTop), null, new Point(mx + mr * 0.42, my - mr * 0.18), mr * 0.9, mr * 0.9);
-                    for (int i = 0; i < 12; i++)
+                    Color starC = PetRenderer.NightSafe(th, Color.FromRgb(214, 210, 198));
+                    for (int i = 0; i < 16; i++)
                     {
                         double stx = r.X + ((i * 73) % 97) / 100.0 * r.Width;
-                        double sty = r.Y + ((i * 41) % 68) / 100.0 * r.Height;
-                        double tw = 0.4 + 0.6 * (Math.Sin(_o._animTime * 1.6 + i * 2.1) * 0.5 + 0.5);
-                        dc.DrawEllipse(AlphaBrush(moonC, (byte)(tw * 165)), null, new Point(stx, sty), 1.3 * s, 1.3 * s);
+                        double sty = r.Y + ((i * 41) % 66) / 100.0 * r.Height;
+                        double tw = 0.35 + 0.65 * (Math.Sin(_o._animTime * 1.4 + i * 2.1) * 0.5 + 0.5);
+                        dc.DrawEllipse(AlphaBrush(starC, (byte)(tw * starVis * 170)), null, new Point(stx, sty), 1.3 * s, 1.3 * s);
+                    }
+                    for (int f = 0; f < 3; f++)
+                    {
+                        double fx = r.X + (0.25 + f * 0.24 + Math.Sin(_o._animTime * 0.7 + f * 2.2) * 0.06) * r.Width;
+                        double fy = r.Y + (0.76 + Math.Cos(_o._animTime * 0.9 + f) * 0.04) * r.Height;
+                        byte fa = (byte)(starVis * (55 + 85 * (Math.Sin(_o._animTime * 2.2 + f * 1.8) * 0.5 + 0.5)));
+                        dc.DrawEllipse(AlphaBrush(th.Accent, fa), null, new Point(fx, fy), 1.9 * s, 1.9 * s);
+                    }
+                }
+
+                // Moving real-time Sun arc (06:00 left horizon -> 12:30 zenith -> 18:45 right horizon)!
+                if (sunVis > 0.04)
+                {
+                    double sunProg = Math.Max(0.0, Math.Min(1.0, (hourFloat - 5.75) / 13.0));
+                    double sx = r.X + r.Width * (0.14 + sunProg * 0.72);
+                    double sy = r.Y + r.Height * (0.72 - Math.Sin(sunProg * Math.PI) * 0.50);
+                    double sr = Math.Max(9, r.Height * 0.095);
+                    double lowWarm = Math.Max(0.0, 1.0 - Math.Sin(sunProg * Math.PI) * 1.25);
+                    Color sunRaw = PetRenderer.Blend(Color.FromRgb(236, 218, 174), Color.FromRgb(232, 154, 96), lowWarm);
+                    Color sunC = PetRenderer.NightSafe(th, sunRaw);
+                    dc.DrawEllipse(new RadialGradientBrush(Color.FromArgb((byte)(108 * sunVis), sunC.R, sunC.G, sunC.B), Color.FromArgb(0, sunC.R, sunC.G, sunC.B)), null, new Point(sx, sy), sr * 3.1, sr * 3.1);
+                    dc.DrawEllipse(new RadialGradientBrush(Color.FromArgb((byte)(240 * sunVis), sunC.R, sunC.G, sunC.B), Color.FromArgb((byte)(185 * sunVis), sunC.R, sunC.G, sunC.B)), null, new Point(sx, sy), sr, sr);
+                }
+
+                // Moving real-time Moon arc (19:00 left -> 00:30 zenith -> 06:00 right)!
+                if (moonVis > 0.04)
+                {
+                    double mH = (hourFloat >= 18.0) ? (hourFloat - 18.5) : (hourFloat + 5.5);
+                    double mProg = Math.Max(0.0, Math.Min(1.0, mH / 11.5));
+                    double mx = r.X + r.Width * (0.18 + mProg * 0.64);
+                    double my = r.Y + r.Height * (0.62 - Math.Sin(mProg * Math.PI) * 0.42);
+                    double mr = Math.Max(8, r.Height * 0.088);
+                    Color moonC = PetRenderer.NightSafe(th, Color.FromRgb(210, 204, 190));
+                    double skyT = Math.Max(0.0, Math.Min(1.0, (my - r.Y) / Math.Max(1.0, r.Height)));
+                    Color moonMaskC = PetRenderer.Blend(skyTop, skyBot, skyT);
+                    dc.PushOpacity(moonVis);
+                    dc.DrawEllipse(AlphaBrush(moonC, 215), null, new Point(mx, my), mr, mr);
+                    dc.DrawEllipse(Solid(moonMaskC), null, new Point(mx + mr * 0.42, my - mr * 0.18), mr * 0.9, mr * 0.9);
+                    dc.Pop();
+                }
+
+                // Calm drifting clouds (more visible on daytime/overcast skies!)
+                if (day || overcast)
+                {
+                    int cloudCount = overcast ? 3 : 1;
+                    byte cloudA = (byte)(overcast ? (day ? 76 : 38) : 44);
+                    Brush cb = AlphaBrush(PetRenderer.NightSafe(th, Color.FromRgb(214, 210, 204)), cloudA);
+                    for (int ci = 0; ci < cloudCount; ci++)
+                    {
+                        double drift = ((_o._animTime * (0.008 + ci * 0.003) + ci * 0.37) % 1.35) - 0.18;
+                        double cxOff = r.X + drift * r.Width;
+                        double cyBase = r.Y + r.Height * (0.34 + (ci % 2) * 0.14);
+                        double cw = r.Width * (overcast ? 0.32 : 0.24), ch = r.Height * 0.06;
+                        StreamGeometry cloud = new StreamGeometry();
+                        using (StreamGeometryContext ctx = cloud.Open())
+                        {
+                            ctx.BeginFigure(new Point(cxOff - cw * 0.5, cyBase + ch * 0.45), true, true);
+                            ctx.BezierTo(new Point(cxOff - cw * 0.55, cyBase - ch * 0.6), new Point(cxOff - cw * 0.25, cyBase - ch * 0.8), new Point(cxOff - cw * 0.14, cyBase - ch * 0.35), true, false);
+                            ctx.BezierTo(new Point(cxOff - cw * 0.04, cyBase - ch * 1.45), new Point(cxOff + cw * 0.24, cyBase - ch * 1.35), new Point(cxOff + cw * 0.28, cyBase - ch * 0.25), true, false);
+                            ctx.BezierTo(new Point(cxOff + cw * 0.48, cyBase - ch * 0.35), new Point(cxOff + cw * 0.56, cyBase + ch * 0.35), new Point(cxOff + cw * 0.44, cyBase + ch * 0.45), true, false);
+                        }
+                        cloud.Freeze();
+                        dc.DrawGeometry(cb, null, cloud);
                     }
                 }
 
@@ -1747,32 +2081,31 @@ namespace Vesper.Widgets
                     ctx.LineTo(new Point(r.Right, r.Bottom), true, false);
                 }
                 hills.Freeze();
-                dc.DrawGeometry(AlphaBrush(th.Background, day ? (byte)130 : (byte)185), null, hills);
+                dc.DrawGeometry(AlphaBrush(th.Background, day ? (byte)130 : (byte)188), null, hills);
 
-                if (_o.IsRaining())
+                if (rain)
                 {
-                    Pen rp = new Pen(AlphaBrush(_o.NightSafe(Color.FromRgb(176, 194, 210)), 115), Math.Max(1.0, 1.2 * s));
+                    Pen rp = new Pen(AlphaBrush(PetRenderer.NightSafe(th, Color.FromRgb(176, 194, 210)), 115), Math.Max(1.0, 1.2 * s));
                     for (int i = 0; i < _o._drops.Count; i++)
                     {
                         WeatherDrop d = _o._drops[i];
-                        double dx = r.X + d.X * r.Width;
-                        double dy = r.Y + d.Y * r.Height;
-                        dc.DrawLine(rp, new Point(dx, dy), new Point(dx - 4 * s, dy + d.Len * r.Height));
+                        dc.DrawLine(rp, new Point(r.X + d.X * r.Width, r.Y + d.Y * r.Height), new Point(r.X + d.X * r.Width - 4 * s, r.Y + d.Y * r.Height + d.Len * r.Height));
                     }
-                }
-                else if (_o.IsSnowing())
-                {
-                    Brush sb = AlphaBrush(_o.NightSafe(Color.FromRgb(215, 220, 226)), 150);
-                    for (int i = 0; i < _o._drops.Count; i++)
+                    Brush beadB = AlphaBrush(PetRenderer.NightSafe(th, Color.FromRgb(210, 222, 232)), 95);
+                    for (int i = 0; i < _o._beads.Count; i++)
                     {
-                        WeatherDrop d = _o._drops[i];
-                        dc.DrawEllipse(sb, null, new Point(r.X + d.X * r.Width, r.Y + d.Y * r.Height), 1.8 * s, 1.8 * s);
+                        GlassBead b = _o._beads[i];
+                        dc.DrawEllipse(beadB, null, new Point(r.X + b.X * r.Width, r.Y + b.Y * r.Height), b.Size * s, b.Size * 1.45 * s);
                     }
                 }
-                else if (_o.IsFoggy())
+                else if (snow)
                 {
+                    Brush sb = AlphaBrush(PetRenderer.NightSafe(th, Color.FromRgb(215, 220, 226)), 150);
+                    for (int i = 0; i < _o._drops.Count; i++)
+                        dc.DrawEllipse(sb, null, new Point(r.X + _o._drops[i].X * r.Width, r.Y + _o._drops[i].Y * r.Height), 1.8 * s, 1.8 * s);
+                }
+                else if (fog)
                     dc.DrawRectangle(AlphaBrush(th.TextMuted, 48), null, r);
-                }
 
                 Pen mp = new Pen(Solid(th.FlipCardEdge), Math.Max(2.2, 4.0 * s));
                 dc.DrawLine(mp, new Point(r.X + r.Width / 2, r.Y), new Point(r.X + r.Width / 2, r.Bottom));
@@ -1780,8 +2113,8 @@ namespace Vesper.Widgets
 
                 double openF = Math.Max(0.0, Math.Min(1.0, _o._curtainAnim));
                 double curtW = r.Width * (0.505 - openF * 0.365);
-                Color curtBase = _o.Blend(th.Surface, th.AccentDim, 0.85);
-                Color curtFold = _o.Blend(curtBase, th.Background, 0.42);
+                Color curtBase = PetRenderer.Blend(th.Surface, th.AccentDim, 0.85);
+                Color curtFold = PetRenderer.Blend(curtBase, th.Background, 0.42);
                 DrawCurtainSide(dc, r.X, r.Y, curtW, r.Height, curtBase, curtFold, true);
                 DrawCurtainSide(dc, r.Right - curtW, r.Y, curtW, r.Height, curtBase, curtFold, false);
                 dc.Pop();
@@ -1791,7 +2124,7 @@ namespace Vesper.Widgets
                 dc.DrawEllipse(Solid(th.Accent), null, new Point(r.Right + 20 * s, r.Y - 9.5 * s), 4.5 * s, 4.5 * s);
 
                 Rect sill = new Rect(r.X - 12 * s, r.Bottom + 1 * s, r.Width + 24 * s, Math.Max(6, 9 * s));
-                dc.DrawRoundedRectangle(Solid(_o.Blend(th.Surface, th.FlipCardEdge, 0.85)), new Pen(Solid(th.Border), 1.0), sill, 3 * s, 3 * s);
+                dc.DrawRoundedRectangle(Solid(PetRenderer.Blend(th.Surface, th.FlipCardEdge, 0.85)), new Pen(Solid(th.Border), 1.0), sill, 3 * s, 3 * s);
                 DrawSillPlant(dc, r.X + 26 * s, sill.Y, st.PlantGrowth, th, s);
 
                 double cordX = r.Right + 16 * s;
@@ -1800,39 +2133,35 @@ namespace Vesper.Widgets
                 double cordBot = r.Bottom + 46 * s + pullOffset;
                 _o._hitCord = new Rect(cordX - 18 * s, cordTop, 36 * s, cordBot - cordTop + 26 * s);
 
-                Pen cordPen = new Pen(Solid(th.Accent), Math.Max(1.4, 2.0 * s));
-                dc.DrawLine(cordPen, new Point(cordX, cordTop), new Point(cordX, cordBot));
+                dc.DrawLine(new Pen(Solid(th.Accent), Math.Max(1.4, 2.0 * s)), new Point(cordX, cordTop), new Point(cordX, cordBot));
                 for (double by = cordTop + 14 * s; by < cordBot - 8 * s; by += 14 * s)
                     dc.DrawEllipse(Solid(th.Accent), null, new Point(cordX, by), 2.1 * s, 2.1 * s);
                 dc.DrawRoundedRectangle(Solid(th.Accent), new Pen(Solid(th.Background), 1.0), new Rect(cordX - 5 * s, cordBot - 2 * s, 10 * s, 14 * s), 5 * s, 5 * s);
 
                 if (openF > 0.12)
                 {
-                    Color beamColor = day
-                        ? _o.NightSafe(golden ? Color.FromRgb(220, 152, 92) : Color.FromRgb(224, 198, 146))
-                        : _o.NightSafe(Color.FromRgb(140, 156, 184));
-                    byte maxA = (byte)(openF * (day ? (golden ? 44 : 38) : 16));
+                    Color beamColor = PetRenderer.NightSafe(th, rawBeam);
+                    byte maxA = (byte)(openF * beamAlphaFrac * 255.0);
                     StreamGeometry beam = new StreamGeometry();
                     using (StreamGeometryContext ctx = beam.Open())
                     {
                         ctx.BeginFigure(new Point(r.X + curtW * 0.65, r.Y + 4 * s), true, true);
                         ctx.LineTo(new Point(r.Right - curtW * 0.65, r.Y + 4 * s), true, false);
-                        ctx.LineTo(new Point(r.Right + fullW * 0.14, floorY + fullH * 0.12), true, false);
+                        ctx.LineTo(new Point(r.Right + fullW * 0.12, floorY + fullH * 0.12), true, false);
                         ctx.LineTo(new Point(r.X + fullW * 0.01, floorY + fullH * 0.12), true, false);
                     }
                     beam.Freeze();
                     dc.DrawGeometry(new LinearGradientBrush(Color.FromArgb(maxA, beamColor.R, beamColor.G, beamColor.B), Color.FromArgb(0, beamColor.R, beamColor.G, beamColor.B), 90), null, beam);
-
                     if (day && openF > 0.35)
                     {
+                        dc.PushClip(beam);
                         Brush mb = AlphaBrush(beamColor, (byte)(openF * 95));
                         for (int i = 0; i < _o._motes.Count; i++)
                         {
                             DustMote m = _o._motes[i];
-                            double mx = r.X + m.X * (r.Width * 1.15);
-                            double my = r.Y + m.Y * (floorY + fullH * 0.08 - r.Y);
-                            dc.DrawEllipse(mb, null, new Point(mx, my), m.Radius * s, m.Radius * s);
+                            dc.DrawEllipse(mb, null, new Point(r.X + m.X * (r.Width * 1.3), r.Y + m.Y * (floorY + fullH * 0.08 - r.Y)), m.Radius * s, m.Radius * s);
                         }
+                        dc.Pop();
                     }
                 }
             }
@@ -1843,18 +2172,14 @@ namespace Vesper.Widgets
                 int pleats = Math.Max(2, (int)(cw / 16));
                 double pw = cw / pleats;
                 for (int i = 0; i < pleats; i++)
-                {
-                    if (i % 2 == 1)
-                        dc.DrawRectangle(AlphaBrush(foldC, 120), null, new Rect(x + i * pw, y, pw * 0.55, ch));
-                }
-                double edgeX = isLeft ? x + cw - 2 : x;
-                dc.DrawRectangle(AlphaBrush(foldC, 180), null, new Rect(edgeX, y, 2, ch));
+                    if (i % 2 == 1) dc.DrawRectangle(AlphaBrush(foldC, 120), null, new Rect(x + i * pw, y, pw * 0.55, ch));
+                dc.DrawRectangle(AlphaBrush(foldC, 180), null, new Rect(isLeft ? x + cw - 2 : x, y, 2, ch));
             }
 
             private void DrawSillPlant(DrawingContext dc, double cx, double sillY, double growth, ThemePalette th, double s)
             {
-                _o._hitPlant = new Rect(cx - 18 * s, sillY - 44 * s, 36 * s, 46 * s);
-                Color potC = _o.NightSafe(Color.FromRgb(148, 96, 72));
+                _o._hitPlant = new Rect(cx - 18 * s, sillY - 46 * s, 36 * s, 48 * s);
+                Color potC = PetRenderer.NightSafe(th, Color.FromRgb(148, 96, 72));
                 StreamGeometry pot = new StreamGeometry();
                 using (StreamGeometryContext ctx = pot.Open())
                 {
@@ -1865,37 +2190,37 @@ namespace Vesper.Widgets
                 }
                 pot.Freeze();
                 dc.DrawGeometry(Solid(potC), null, pot);
-                dc.DrawRoundedRectangle(Solid(_o.Blend(potC, th.TextPrimary, 0.12)), null, new Rect(cx - 11.5 * s, sillY - 17 * s, 23 * s, 4 * s), 2 * s, 2 * s);
+                dc.DrawRoundedRectangle(Solid(PetRenderer.Blend(potC, th.TextPrimary, 0.14)), null, new Rect(cx - 11.5 * s, sillY - 17 * s, 23 * s, 4 * s), 2 * s, 2 * s);
 
-                Color leafC = _o.NightSafe(Color.FromRgb(106, 146, 114));
-                double sway = Math.Sin(_o._animTime * 1.1) * 1.6 * s;
-                int leaves = 2 + (int)(growth / 25.0);
+                Color stemC = PetRenderer.NightSafe(th, Color.FromRgb(86, 118, 92));
+                Color leafC = PetRenderer.NightSafe(th, Color.FromRgb(106, 148, 116));
+                double sway = Math.Sin(_o._animTime * 1.1) * 1.8 * s;
+                double stemTop = sillY - 24 * s - growth * 0.16 * s;
+                dc.DrawLine(new Pen(Solid(stemC), Math.Max(1.2, 1.8 * s)), new Point(cx, sillY - 17 * s), new Point(cx + sway * 0.6, stemTop));
+                int leaves = 2 + (int)(growth / 22.0);
                 for (int i = 0; i < leaves; i++)
                 {
                     double side = (i % 2 == 0 ? -1 : 1);
-                    double lift = 10 * s + i * 4.5 * s;
+                    double ly = sillY - 20 * s - i * 4.2 * s;
                     double reach = (6 + (i % 3) * 3) * s;
-                    dc.DrawEllipse(AlphaBrush(leafC, 210), null, new Point(cx + side * reach + sway, sillY - 18 * s - lift * 0.7), 6.2 * s, 3.2 * s);
+                    dc.DrawEllipse(AlphaBrush(leafC, 215), null, new Point(cx + side * reach + sway, ly), 6.2 * s, 3.0 * s);
                 }
                 if (growth >= 85)
-                {
-                    dc.DrawEllipse(Solid(th.Accent), null, new Point(cx + sway, sillY - 36 * s), 3.4 * s, 3.4 * s);
-                }
+                    dc.DrawEllipse(Solid(th.Accent), null, new Point(cx + sway * 0.7, stemTop - 2 * s), 3.6 * s, 3.6 * s);
             }
 
             private void DrawFloorLamp(DrawingContext dc, double x, double baseY, ThemePalette th, bool on, double s)
             {
-                _o._hitLamp = new Rect(x - 36 * s, baseY - 175 * s, 72 * s, 180 * s);
-
+                _o._hitLamp = new Rect(x - 32 * s, baseY - 175 * s, 64 * s, 180 * s);
                 if (on)
                 {
                     double breathe = 1.0 + Math.Sin(_o._animTime * 1.3) * 0.04;
-                    Color glow = _o.NightSafe(Color.FromRgb(228, 178, 108));
-                    dc.DrawEllipse(new RadialGradientBrush(Color.FromArgb(64, glow.R, glow.G, glow.B), Color.FromArgb(0, glow.R, glow.G, glow.B)), null, new Point(x - 10 * s, baseY - 115 * s), 130 * s * breathe, 130 * s * breathe);
+                    Color glow = PetRenderer.NightSafe(th, Color.FromRgb(228, 178, 108));
+                    dc.DrawEllipse(new RadialGradientBrush(Color.FromArgb(64, glow.R, glow.G, glow.B), Color.FromArgb(0, glow.R, glow.G, glow.B)), null, new Point(x - 10 * s, baseY - 115 * s), 125 * s * breathe, 125 * s * breathe);
+                    dc.DrawEllipse(new RadialGradientBrush(Color.FromArgb(28, glow.R, glow.G, glow.B), Color.FromArgb(0, glow.R, glow.G, glow.B)), null, new Point(x - 18 * s, baseY), 55 * s, 14 * s);
                 }
-
-                Pen pole = new Pen(Solid(th.TextMuted), Math.Max(2.0, 3.2 * s)) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-                dc.DrawEllipse(Solid(th.FlipCardEdge), new Pen(Solid(th.Border), 1.0), new Point(x, baseY), 20 * s, 5.5 * s);
+                Pen pole = new Pen(Solid(th.TextMuted), Math.Max(2.0, 3.0 * s)) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+                dc.DrawEllipse(Solid(th.FlipCardEdge), new Pen(Solid(th.Border), 1.0), new Point(x, baseY), 19 * s, 5.2 * s);
                 dc.DrawLine(pole, new Point(x, baseY - 2 * s), new Point(x, baseY - 124 * s));
                 StreamGeometry arm = new StreamGeometry();
                 using (StreamGeometryContext ctx = arm.Open())
@@ -1906,7 +2231,6 @@ namespace Vesper.Widgets
                 arm.Freeze();
                 dc.DrawGeometry(null, pole, arm);
                 dc.DrawEllipse(Solid(th.Accent), null, new Point(x - 18 * s, baseY - 135.5 * s), 2.8 * s, 2.8 * s);
-
                 StreamGeometry shade = new StreamGeometry();
                 using (StreamGeometryContext ctx = shade.Open())
                 {
@@ -1916,90 +2240,79 @@ namespace Vesper.Widgets
                     ctx.LineTo(new Point(x - 38 * s, baseY - 112 * s), true, false);
                 }
                 shade.Freeze();
-                dc.DrawGeometry(Solid(on ? _o.Blend(th.Accent, th.Surface, 0.25) : th.FlipCard), new Pen(Solid(th.Border), 1.2), shade);
+                dc.DrawGeometry(Solid(on ? PetRenderer.Blend(th.Accent, th.Surface, 0.25) : th.FlipCard), new Pen(Solid(th.Border), 1.2), shade);
                 if (on)
-                    dc.DrawEllipse(Solid(_o.NightSafe(Color.FromRgb(236, 206, 152))), null, new Point(x - 18 * s, baseY - 112 * s), 7 * s, 3 * s);
+                    dc.DrawEllipse(Solid(PetRenderer.NightSafe(th, Color.FromRgb(236, 206, 152))), null, new Point(x - 18 * s, baseY - 112 * s), 7 * s, 3 * s);
             }
 
             private void DrawBowls(DrawingContext dc, double w, double y, PetSpecies sp, PetState st, ThemePalette th, double s)
             {
-                if (sp == PetSpecies.Bird)
-                {
-                    _o._hitFoodBowl = Rect.Empty;
-                    _o._hitWaterBowl = Rect.Empty;
-                    return;
-                }
+                // Shared cozy ceramic food & water bowls on the room floor (including relocated Bird seed & water dishes!)
+                double fx = w * 0.60;
+                double wx = w * 0.67;
+                dc.DrawRoundedRectangle(AlphaBrush(th.FlipCardEdge, 150), null, new Rect(fx - 25 * s, y - 4 * s, (wx - fx) + 50 * s, 20 * s), 6 * s, 6 * s);
+                _o._hitFoodBowl = new Rect(fx - 22 * s, y - 24 * s, 44 * s, 36 * s);
+                _o._hitWaterBowl = new Rect(wx - 22 * s, y - 24 * s, 44 * s, 36 * s);
 
-                double fx = w * 0.625;
-                double wx = w * 0.705;
-                dc.DrawRoundedRectangle(AlphaBrush(th.FlipCardEdge, 145), null, new Rect(fx - 26 * s, y - 4 * s, (wx - fx) + 52 * s, 20 * s), 6 * s, 6 * s);
-
-                _o._hitFoodBowl = new Rect(fx - 24 * s, y - 24 * s, 48 * s, 36 * s);
-                _o._hitWaterBowl = new Rect(wx - 24 * s, y - 24 * s, 48 * s, 36 * s);
-
-                // Food bowl (scales clearly from empty 0% -> heaped 100%)
-                dc.DrawRoundedRectangle(Solid(th.FlipCard), new Pen(Solid(th.Border), 1.2), new Rect(fx - 17 * s, y - 5 * s, 34 * s, 14 * s), 5 * s, 5 * s);
-                dc.DrawEllipse(Solid(th.Background), null, new Point(fx, y - 5 * s), 13 * s, 4.2 * s);
+                // Ceramic Food bowl
+                dc.DrawRoundedRectangle(Solid(th.FlipCard), new Pen(Solid(th.Border), 1.2), new Rect(fx - 16 * s, y - 5 * s, 32 * s, 14 * s), 5 * s, 5 * s);
+                dc.DrawEllipse(Solid(th.Background), null, new Point(fx, y - 5 * s), 12.2 * s, 4.0 * s);
                 if (st.FoodBowlLevel > 3)
                 {
                     double frac = Math.Max(0.15, Math.Min(1.0, st.FoodBowlLevel / 100.0));
-                    Color foodC = sp == PetSpecies.Rabbit ? _o.NightSafe(Color.FromRgb(196, 120, 74)) :
-                                  sp == PetSpecies.GuineaPig ? _o.NightSafe(Color.FromRgb(112, 150, 108)) :
-                                  _o.NightSafe(Color.FromRgb(166, 122, 82));
-                    dc.DrawEllipse(Solid(foodC), null, new Point(fx, y - (4.5 + frac * 2.5) * s), 12.8 * s * (0.45 + frac * 0.55), (2.2 + frac * 4.2) * s);
+                    Color foodC = PetRenderer.NightSafe(th,
+                        sp == PetSpecies.Bird ? Color.FromRgb(192, 162, 98) :
+                        (sp == PetSpecies.Rabbit ? Color.FromRgb(196, 120, 74) :
+                        (sp == PetSpecies.GuineaPig ? Color.FromRgb(112, 150, 108) : Color.FromRgb(166, 122, 82))));
+                    dc.DrawEllipse(Solid(foodC), null, new Point(fx, y - (4.5 + frac * 2.5) * s), 11.8 * s * (0.45 + frac * 0.55), (2.2 + frac * 4.0) * s);
                 }
-
-                // Water bowl (scales clearly from dry 0% -> brimming 100%)
-                dc.DrawRoundedRectangle(Solid(th.FlipCard), new Pen(Solid(th.Border), 1.2), new Rect(wx - 17 * s, y - 5 * s, 34 * s, 14 * s), 5 * s, 5 * s);
-                dc.DrawEllipse(Solid(th.Background), null, new Point(wx, y - 5 * s), 13 * s, 4.2 * s);
+                // Ceramic Water bowl
+                dc.DrawRoundedRectangle(Solid(th.FlipCard), new Pen(Solid(th.Border), 1.2), new Rect(wx - 16 * s, y - 5 * s, 32 * s, 14 * s), 5 * s, 5 * s);
+                dc.DrawEllipse(Solid(th.Background), null, new Point(wx, y - 5 * s), 12.2 * s, 4.0 * s);
                 if (st.WaterBowlLevel > 3)
                 {
                     double frac = Math.Max(0.18, Math.Min(1.0, st.WaterBowlLevel / 100.0));
-                    Color waterC = _o.NightSafe(Color.FromRgb(108, 142, 166));
-                    dc.DrawEllipse(AlphaBrush(waterC, (byte)(120 + frac * 80)), null, new Point(wx, y - 5 * s), 12.8 * s * (0.45 + frac * 0.55), 4.0 * s * (0.55 + frac * 0.45));
-                    if (frac > 0.4)
-                        dc.DrawEllipse(AlphaBrush(th.TextPrimary, 55), null, new Point(wx - 3 * s, y - 5.5 * s), 4 * s, 1.1 * s);
+                    Color waterC = PetRenderer.NightSafe(th, Color.FromRgb(108, 142, 166));
+                    dc.DrawEllipse(AlphaBrush(waterC, (byte)(120 + frac * 80)), null, new Point(wx, y - 5 * s), 11.8 * s * (0.45 + frac * 0.55), 3.9 * s * (0.55 + frac * 0.45));
+                    if (frac > 0.35) dc.DrawEllipse(AlphaBrush(th.TextPrimary, 65), null, new Point(wx - 3 * s, y - 5.5 * s), 3.8 * s, 1.0 * s);
                 }
             }
 
             private void DrawSpeciesFurniture(DrawingContext dc, PetSpecies sp, double w, double floorY, ThemePalette th, double s)
             {
-                double cx = w * 0.17;
+                double cx = w * 0.16;
                 double groundY = floorY + (ActualHeight - floorY) * 0.25;
                 _o._hitPom = Rect.Empty;
 
                 if (sp == PetSpecies.Cat)
                 {
-                    Color postC = _o.Blend(th.Surface, th.AccentDim, 0.72);
-                    Color plushC = _o.Blend(th.FlipCard, th.TextMuted, 0.14);
-                    dc.DrawRoundedRectangle(Solid(plushC), new Pen(Solid(th.Border), 1.2), new Rect(cx - 58 * s, groundY - 8 * s, 116 * s, 14 * s), 5 * s, 5 * s);
-                    dc.DrawRoundedRectangle(Solid(plushC), new Pen(Solid(th.Border), 1.2), new Rect(cx - 46 * s, groundY - 58 * s, 60 * s, 50 * s), 7 * s, 7 * s);
-                    dc.DrawEllipse(Solid(th.Background), null, new Point(cx - 16 * s, groundY - 30 * s), 16 * s, 18 * s);
-                    dc.DrawRoundedRectangle(Solid(postC), new Pen(Solid(th.Border), 1.0), new Rect(cx + 22 * s, groundY - 80 * s, 14 * s, 72 * s), 4 * s, 4 * s);
-                    // Subtle sisal wraps
+                    Color postC = PetRenderer.Blend(th.Surface, th.AccentDim, 0.72);
+                    Color plushC = PetRenderer.Blend(th.FlipCard, th.TextMuted, 0.14);
+                    dc.DrawRoundedRectangle(Solid(plushC), new Pen(Solid(th.Border), 1.2), new Rect(cx - 56 * s, groundY - 8 * s, 112 * s, 14 * s), 5 * s, 5 * s);
+                    dc.DrawRoundedRectangle(Solid(plushC), new Pen(Solid(th.Border), 1.2), new Rect(cx - 44 * s, groundY - 58 * s, 58 * s, 50 * s), 7 * s, 7 * s);
+                    dc.DrawEllipse(Solid(th.Background), null, new Point(cx - 15 * s, groundY - 30 * s), 15 * s, 18 * s);
+                    dc.DrawRoundedRectangle(Solid(postC), new Pen(Solid(th.Border), 1.0), new Rect(cx + 21 * s, groundY - 80 * s, 14 * s, 72 * s), 4 * s, 4 * s);
                     for (int wy = 1; wy <= 5; wy++)
-                        dc.DrawLine(new Pen(AlphaBrush(th.Border, 120), 1.0), new Point(cx + 23 * s, groundY - 12 * wy * s), new Point(cx + 35 * s, groundY - 12 * wy * s));
-                    dc.DrawRoundedRectangle(Solid(plushC), new Pen(Solid(th.Border), 1.2), new Rect(cx - 16 * s, groundY - 88 * s, 68 * s, 10 * s), 4 * s, 4 * s);
+                        dc.DrawLine(new Pen(AlphaBrush(th.Border, 120), 1.0), new Point(cx + 22 * s, groundY - 12 * wy * s), new Point(cx + 34 * s, groundY - 12 * wy * s));
+                    dc.DrawRoundedRectangle(Solid(plushC), new Pen(Solid(th.Border), 1.2), new Rect(cx - 15 * s, groundY - 88 * s, 66 * s, 10 * s), 4 * s, 4 * s);
                     dc.DrawRoundedRectangle(Solid(postC), new Pen(Solid(th.Border), 1.0), new Rect(cx - 8 * s, groundY - 134 * s, 14 * s, 48 * s), 4 * s, 4 * s);
-                    dc.DrawRoundedRectangle(Solid(plushC), new Pen(Solid(th.Accent), 1.0), new Rect(cx - 44 * s, groundY - 146 * s, 88 * s, 18 * s), 9 * s, 9 * s);
-                    // Interactive swinging pom-pom toy
+                    dc.DrawRoundedRectangle(Solid(plushC), new Pen(Solid(th.Accent), 1.0), new Rect(cx - 42 * s, groundY - 146 * s, 84 * s, 18 * s), 9 * s, 9 * s);
                     double sway = Math.Sin(_o._pomSwingPos) * 14 * s;
-                    double pomX = cx + 32 * s + sway;
+                    double pomX = cx + 31 * s + sway;
                     double pomY = groundY - 52 * s - Math.Abs(sway) * 0.16;
                     _o._hitPom = new Rect(pomX - 14 * s, pomY - 14 * s, 28 * s, 28 * s);
-                    dc.DrawLine(new Pen(Solid(th.TextMuted), 1.0), new Point(cx + 32 * s, groundY - 78 * s), new Point(pomX, pomY));
+                    dc.DrawLine(new Pen(Solid(th.TextMuted), 1.0), new Point(cx + 31 * s, groundY - 78 * s), new Point(pomX, pomY));
                     dc.DrawEllipse(Solid(th.Accent), null, new Point(pomX, pomY), 5.2 * s, 5.2 * s);
                 }
                 else if (sp == PetSpecies.Dog)
                 {
-                    // Wide Plush Orthopedic Dog Cushion Bed + Little Bone Toy!
-                    Color bedBase = _o.Blend(th.SurfaceHover, th.AccentDim, 0.72);
-                    dc.DrawRoundedRectangle(Solid(bedBase), new Pen(Solid(th.Border), 1.5), new Rect(cx - 64 * s, groundY - 22 * s, 128 * s, 32 * s), 16 * s, 16 * s);
-                    dc.DrawEllipse(Solid(th.FlipCard), new Pen(AlphaBrush(th.Accent, 78), 1.1), new Point(cx, groundY - 12 * s), 48 * s, 10 * s);
-                    // Subtle bone chew beside bed
-                    double bx = cx + 56 * s;
-                    double by = groundY - 2 * s;
-                    Brush boneB = Solid(_o.NightSafe(Color.FromRgb(206, 198, 182)));
+                    Color bedBase = PetRenderer.Blend(th.SurfaceHover, th.AccentDim, 0.72);
+                    double indent = (!_o.IsPetOutside && Math.Abs(_o._petX - 0.165) < 0.08) ? _o._cushionIndent * 3.0 * s : 0;
+                    dc.DrawEllipse(AlphaBrush(Colors.Black, 50), null, new Point(cx, groundY + 4 * s), 64 * s, 10 * s);
+                    dc.DrawRoundedRectangle(Solid(bedBase), new Pen(Solid(th.Border), 1.5), new Rect(cx - 60 * s, groundY - 22 * s + indent * 0.6, 120 * s, 32 * s - indent * 0.4), 16 * s, 16 * s);
+                    dc.DrawEllipse(Solid(th.FlipCard), new Pen(AlphaBrush(th.Accent, 78), 1.1) { DashStyle = new DashStyle(new double[] { 4, 3 }, 0) }, new Point(cx, groundY - 12 * s + indent), 45 * s, 9.5 * s);
+                    double bx = cx + 52 * s, by = groundY - 2 * s;
+                    Brush boneB = Solid(PetRenderer.NightSafe(th, Color.FromRgb(206, 198, 182)));
                     dc.DrawRoundedRectangle(boneB, null, new Rect(bx - 10 * s, by - 3 * s, 20 * s, 6 * s), 2 * s, 2 * s);
                     dc.DrawEllipse(boneB, null, new Point(bx - 10 * s, by - 2.5 * s), 3.4 * s, 3.4 * s);
                     dc.DrawEllipse(boneB, null, new Point(bx - 10 * s, by + 2.5 * s), 3.4 * s, 3.4 * s);
@@ -2008,403 +2321,131 @@ namespace Vesper.Widgets
                 }
                 else if (sp == PetSpecies.Bird)
                 {
-                    double bcx, bGroundY, cageTop, cageW, cageH, perchY;
-                    GetBirdCageMetrics(w, ActualHeight, floorY, s, out bcx, out bGroundY, out cageTop, out cageW, out cageH, out perchY);
-                    double left = bcx - cageW / 2;
-                    double standX = left - 26 * s;
-                    double cageBottom = cageTop + cageH;
-                    Color wireC = _o.Blend(th.TextMuted, th.Accent, 0.38);
-                    Pen standPen = new Pen(Solid(th.TextMuted), Math.Max(2.0, 3.0 * s)) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+                    // Soft Storybook 2D open wooden Bird Stand (no cage!) with turned post, wide perch bar & hanging swing!
+                    double bcx, bGroundY, standBarY, swingY, barHalfW;
+                    GetBirdStandMetrics(w, ActualHeight, floorY, s, out bcx, out bGroundY, out standBarY, out swingY, out barHalfW);
+                    Color woodDark = PetRenderer.NightSafe(th, Color.FromRgb(112, 82, 58));
+                    Color woodMid = PetRenderer.NightSafe(th, Color.FromRgb(146, 110, 76));
+                    Color ropeC = PetRenderer.Blend(th.TextMuted, th.Accent, 0.35);
 
-                    dc.DrawEllipse(Solid(th.FlipCardEdge), new Pen(Solid(th.Border), 1.2), new Point(standX + 18 * s, bGroundY), 38 * s, 7.5 * s);
-                    dc.DrawLine(standPen, new Point(standX, bGroundY - 2 * s), new Point(standX, cageTop - 22 * s));
-                    StreamGeometry arch = new StreamGeometry();
-                    using (StreamGeometryContext ctx = arch.Open())
+                    // Soft drop shadow + weighted round wooden base flush on groundY
+                    dc.DrawEllipse(AlphaBrush(Colors.Black, 56), null, new Point(bcx, bGroundY + 3 * s), 48 * s, 8.5 * s);
+                    dc.DrawEllipse(new LinearGradientBrush(woodMid, woodDark, 90), new Pen(Solid(th.Border), 1.3), new Point(bcx, bGroundY - 2 * s), 44 * s, 10.5 * s);
+                    dc.DrawEllipse(Solid(PetRenderer.Blend(woodMid, th.TextPrimary, 0.14)), null, new Point(bcx, bGroundY - 4 * s), 34 * s, 5.5 * s);
+
+                    // Turned vertical wooden trunk + brass collar rings
+                    dc.DrawRoundedRectangle(new LinearGradientBrush(woodDark, woodMid, 0), new Pen(Solid(th.Border), 1.1), new Rect(bcx - 5.5 * s, standBarY + 2 * s, 11 * s, Math.Max(12, bGroundY - standBarY - 6 * s)), 3 * s, 3 * s);
+                    dc.DrawRoundedRectangle(Solid(th.Accent), null, new Rect(bcx - 7.5 * s, standBarY + 8 * s, 15 * s, 3.8 * s), 1.8 * s, 1.8 * s);
+                    dc.DrawRoundedRectangle(Solid(th.Accent), null, new Rect(bcx - 8 * s, bGroundY - 12 * s, 16 * s, 4 * s), 2 * s, 2 * s);
+
+                    // Side curved wooden upright & overhead arm holding the swinging perch
+                    double armLeft = bcx - barHalfW + 10 * s;
+                    double armTopY = swingY - 28 * s;
+                    Pen armPen = new Pen(Solid(woodDark), Math.Max(2.8, 4.4 * s)) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+                    dc.DrawLine(armPen, new Point(armLeft, standBarY + 2 * s), new Point(armLeft, armTopY + 12 * s));
+                    StreamGeometry armCurve = new StreamGeometry();
+                    using (StreamGeometryContext ctx = armCurve.Open())
                     {
-                        ctx.BeginFigure(new Point(standX, cageTop - 22 * s), false, false);
-                        ctx.QuadraticBezierTo(new Point(standX, cageTop - 62 * s), new Point(bcx, cageTop - 28 * s), true, false);
+                        ctx.BeginFigure(new Point(armLeft, armTopY + 12 * s), false, false);
+                        ctx.QuadraticBezierTo(new Point(armLeft, armTopY - 6 * s), new Point(bcx, armTopY), true, false);
                     }
-                    arch.Freeze();
-                    dc.DrawGeometry(null, standPen, arch);
-                    dc.DrawLine(new Pen(Solid(wireC), Math.Max(1.4, 2.0 * s)), new Point(bcx, cageTop - 28 * s), new Point(bcx, cageTop));
-                    dc.DrawEllipse(Solid(th.Accent), null, new Point(bcx, cageTop - 28 * s), 3.0 * s, 3.0 * s);
+                    armCurve.Freeze();
+                    dc.DrawGeometry(null, armPen, armCurve);
+                    dc.DrawEllipse(Solid(th.Accent), null, new Point(bcx, armTopY), 3.4 * s, 3.4 * s);
 
-                    dc.DrawRoundedRectangle(AlphaBrush(th.Background, 72), new Pen(Solid(wireC), Math.Max(1.5, 1.9 * s)), new Rect(left, cageTop, cageW, cageH), cageW / 2, 46 * s);
-                    for (int i = 1; i < 6; i++)
-                    {
-                        double bx = left + cageW * i / 6.0;
-                        dc.DrawLine(new Pen(AlphaBrush(wireC, 118), 1.0), new Point(bx, cageTop + 14 * s), new Point(bx, cageBottom - 18 * s));
-                    }
-
-                    // Hanging wooden swing inside upper dome
+                    // Hanging rope & smooth wooden swing bar centered right at bcx!
                     double swAngle = Math.Sin(_o._birdSwingPos) * 14 * s;
-                    double swY = cageTop + 56 * s;
-                    dc.DrawLine(new Pen(AlphaBrush(wireC, 190), 1.0), new Point(bcx - 12 * s, cageTop + 14 * s), new Point(bcx - 12 * s + swAngle, swY));
-                    dc.DrawLine(new Pen(AlphaBrush(wireC, 190), 1.0), new Point(bcx + 12 * s, cageTop + 14 * s), new Point(bcx + 12 * s + swAngle, swY));
-                    dc.DrawRoundedRectangle(Solid(_o.NightSafe(Color.FromRgb(160, 122, 84))), null, new Rect(bcx - 16 * s + swAngle, swY, 32 * s, 4.5 * s), 2 * s, 2 * s);
-                    // Tiny bell at top of swing
-                    dc.DrawEllipse(Solid(th.Accent), null, new Point(bcx + swAngle * 0.25, cageTop + 26 * s), 3.0 * s, 3.4 * s);
+                    Pen ropePen = new Pen(AlphaBrush(ropeC, 210), Math.Max(1.2, 1.6 * s));
+                    dc.DrawLine(ropePen, new Point(bcx - 16 * s, armTopY + 1 * s), new Point(bcx - 18 * s + swAngle, swingY + 1.5 * s));
+                    dc.DrawLine(ropePen, new Point(bcx + 16 * s, armTopY + 1 * s), new Point(bcx + 18 * s + swAngle, swingY + 1.5 * s));
+                    dc.DrawRoundedRectangle(Solid(woodMid), new Pen(Solid(th.Border), 1.0), new Rect(bcx - 24 * s + swAngle, swingY, 48 * s, 6.2 * s), 3.1 * s, 3.1 * s);
+                    dc.DrawEllipse(Solid(th.Accent), null, new Point(bcx - 24 * s + swAngle, swingY + 3.1 * s), 2.8 * s, 2.8 * s);
+                    dc.DrawEllipse(Solid(th.Accent), null, new Point(bcx + 24 * s + swAngle, swingY + 3.1 * s), 2.8 * s, 2.8 * s);
 
-                    dc.DrawRoundedRectangle(Solid(th.FlipCardEdge), new Pen(Solid(wireC), 1.4), new Rect(left - 2 * s, cageBottom - 18 * s, cageW + 4 * s, 20 * s), 6 * s, 6 * s);
-                    dc.DrawRoundedRectangle(Solid(_o.NightSafe(Color.FromRgb(152, 114, 78))), new Pen(AlphaBrush(th.Background, 140), 0.8), new Rect(left + 7 * s, perchY, cageW - 14 * s, 5.5 * s), 2.5 * s, 2.5 * s);
-
-                    // Seed cup (right) & Water cup (left) visually reflecting bowl levels!
-                    PetState st = _o.State;
-                    _o._hitFoodBowl = new Rect(left + cageW - 34 * s, cageBottom - 54 * s, 26 * s, 28 * s);
-                    _o._hitWaterBowl = new Rect(left + 8 * s, cageBottom - 54 * s, 26 * s, 28 * s);
-                    dc.DrawRoundedRectangle(Solid(th.FlipCard), new Pen(Solid(wireC), 0.9), new Rect(left + cageW - 29 * s, cageBottom - 42 * s, 16 * s, 9 * s), 3 * s, 3 * s);
-                    if (st.FoodBowlLevel > 4)
-                        dc.DrawEllipse(Solid(_o.NightSafe(Color.FromRgb(178, 138, 86))), null, new Point(left + cageW - 21 * s, cageBottom - 42 * s), 6 * s * (0.4 + st.FoodBowlLevel / 166.0), 2.6 * s);
-                    dc.DrawRoundedRectangle(Solid(th.FlipCard), new Pen(Solid(wireC), 0.9), new Rect(left + 13 * s, cageBottom - 42 * s, 16 * s, 9 * s), 3 * s, 3 * s);
-                    if (st.WaterBowlLevel > 4)
-                        dc.DrawEllipse(AlphaBrush(_o.NightSafe(Color.FromRgb(108, 142, 166)), 195), null, new Point(left + 21 * s, cageBottom - 42 * s), 6 * s * (0.4 + st.WaterBowlLevel / 166.0), 2.5 * s);
-                }
-                else if (sp == PetSpecies.Chihuahua)
-                {
-                    Color bedRim = _o.Blend(th.SurfaceHover, th.AccentDim, 0.65);
-                    dc.DrawRoundedRectangle(Solid(bedRim), new Pen(Solid(th.Border), 1.4), new Rect(cx - 56 * s, groundY - 18 * s, 112 * s, 28 * s), 14 * s, 14 * s);
-                    dc.DrawEllipse(Solid(th.FlipCard), new Pen(AlphaBrush(th.Accent, 70), 1.0), new Point(cx, groundY - 11 * s), 42 * s, 9 * s);
+                    // Main wide horizontal wooden perch bar with carved brass end-caps
+                    dc.DrawRoundedRectangle(new LinearGradientBrush(PetRenderer.Blend(woodMid, th.TextPrimary, 0.14), woodDark, 90), new Pen(Solid(th.Border), 1.2), new Rect(bcx - barHalfW, standBarY, barHalfW * 2, 8.5 * s), 4.2 * s, 4.2 * s);
+                    dc.DrawEllipse(Solid(th.Accent), null, new Point(bcx - barHalfW, standBarY + 4.2 * s), 4.2 * s, 4.2 * s);
+                    dc.DrawEllipse(Solid(th.Accent), null, new Point(bcx + barHalfW, standBarY + 4.2 * s), 4.2 * s, 4.2 * s);
                 }
                 else if (sp == PetSpecies.GuineaPig)
                 {
-                    Color hutC = _o.NightSafe(Color.FromRgb(126, 98, 72));
-                    dc.DrawRoundedRectangle(Solid(hutC), new Pen(Solid(th.Border), 1.2), new Rect(cx - 50 * s, groundY - 46 * s, 82 * s, 50 * s), 22 * s, 22 * s);
-                    dc.DrawRoundedRectangle(Solid(th.Background), null, new Rect(cx - 24 * s, groundY - 26 * s, 30 * s, 30 * s), 15 * s, 15 * s);
-                    Pen hay = new Pen(AlphaBrush(_o.NightSafe(Color.FromRgb(186, 156, 92)), 195), 2.0);
+                    Color hutC = PetRenderer.NightSafe(th, Color.FromRgb(126, 98, 72));
+                    dc.DrawRoundedRectangle(Solid(hutC), new Pen(Solid(th.Border), 1.2), new Rect(cx - 48 * s, groundY - 46 * s, 82 * s, 50 * s), 22 * s, 22 * s);
+                    dc.DrawRoundedRectangle(Solid(th.Background), null, new Rect(cx - 22 * s, groundY - 26 * s, 30 * s, 30 * s), 15 * s, 15 * s);
+                    Pen hay = new Pen(AlphaBrush(PetRenderer.NightSafe(th, Color.FromRgb(186, 156, 92)), 195), 2.0);
                     for (int i = 0; i < 6; i++)
                         dc.DrawLine(hay, new Point(cx + 38 * s + i * 3.5 * s, groundY + 2 * s), new Point(cx + 32 * s + i * 5 * s, groundY - 12 * s - (i % 2) * 5 * s));
                 }
                 else // Rabbit
                 {
-                    Color nestC = _o.Blend(th.SurfaceHover, th.AccentDim, 0.8);
-                    dc.DrawEllipse(Solid(nestC), new Pen(Solid(th.Border), 1.4), new Point(cx, groundY - 4 * s), 54 * s, 16 * s);
-                    dc.DrawEllipse(Solid(th.FlipCard), null, new Point(cx, groundY - 6 * s), 40 * s, 10 * s);
-                    dc.DrawRoundedRectangle(Solid(_o.NightSafe(Color.FromRgb(192, 114, 68))), null, new Rect(cx + 42 * s, groundY - 5 * s, 18 * s, 6 * s), 3 * s, 3 * s);
+                    Color nestC = PetRenderer.Blend(th.SurfaceHover, th.AccentDim, 0.8);
+                    dc.DrawEllipse(Solid(nestC), new Pen(Solid(th.Border), 1.4), new Point(cx, groundY - 4 * s), 52 * s, 15 * s);
+                    dc.DrawEllipse(Solid(th.FlipCard), null, new Point(cx, groundY - 6 * s), 38 * s, 9.5 * s);
+                    dc.DrawRoundedRectangle(Solid(PetRenderer.NightSafe(th, Color.FromRgb(192, 114, 68))), null, new Rect(cx + 42 * s, groundY - 5 * s, 18 * s, 6 * s), 3 * s, 3 * s);
                 }
             }
 
-            private void DrawToy(DrawingContext dc, double tx, double ty, PetSpecies sp, ThemePalette th, double s)
+            private void DrawToy(DrawingContext dc, double tx, double ty, PetSpecies sp, ThemePalette th, double s, double r)
             {
-                _o._hitToy = new Rect(tx - 16 * s, ty - 16 * s, 32 * s, 32 * s);
+                _o._hitToy = new Rect(tx - r - 10 * s, ty - r - 10 * s, (r + 10 * s) * 2, (r + 10 * s) * 2);
+                double sq = _o._toySquash * 0.22;
                 dc.PushTransform(new TranslateTransform(tx, ty));
-                dc.PushTransform(new RotateTransform(_o._toySpin * 57.3));
+                dc.PushTransform(new ScaleTransform(1.0 + sq, 1.0 - sq));
+                dc.PushTransform(new RotateTransform(_o._toySpin * 57.2957795));
+
+                EllipseGeometry ballGeo = new EllipseGeometry(new Point(0, 0), r, r);
+                ballGeo.Freeze();
 
                 if (sp == PetSpecies.Dog)
                 {
-                    Color ballC = _o.NightSafe(Color.FromRgb(176, 152, 102));
-                    dc.DrawEllipse(Solid(ballC), new Pen(Solid(th.Background), 1.0), new Point(0, 0), 8.5 * s, 8.5 * s);
-                    dc.DrawLine(new Pen(AlphaBrush(th.TextPrimary, 130), 1.3 * s), new Point(-6 * s, -4 * s), new Point(6 * s, 4 * s));
+                    // Classic fuzzy tennis ball with curved stitched seam & 3D directional shading
+                    Color baseC = PetRenderer.NightSafe(th, Color.FromRgb(178, 162, 92));
+                    Color hiC = PetRenderer.Blend(baseC, th.TextPrimary, 0.34);
+                    Color loC = PetRenderer.Blend(baseC, th.Background, 0.42);
+                    RadialGradientBrush rg = new RadialGradientBrush(hiC, loC) { GradientOrigin = new Point(0.32, 0.28), Center = new Point(0.38, 0.34), RadiusX = 0.72, RadiusY = 0.72 };
+                    dc.DrawGeometry(rg, new Pen(Solid(PetRenderer.Blend(baseC, th.Background, 0.55)), 1.15), ballGeo);
+                    dc.PushClip(ballGeo);
+                    Pen seamP = new Pen(AlphaBrush(PetRenderer.NightSafe(th, Color.FromRgb(236, 232, 220)), 185), Math.Max(1.3, 1.8 * s)) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+                    dc.DrawEllipse(null, seamP, new Point(-r * 0.88, 0), r * 0.72, r * 0.96);
+                    dc.DrawEllipse(null, seamP, new Point(r * 0.88, 0), r * 0.72, r * 0.96);
+                    dc.Pop();
                 }
                 else if (sp == PetSpecies.Cat)
                 {
-                    dc.DrawEllipse(Solid(th.Accent), new Pen(Solid(th.Background), 1.0), new Point(0, 0), 8.5 * s, 8.5 * s);
-                    dc.DrawLine(new Pen(AlphaBrush(th.Background, 175), 1.1 * s), new Point(-5 * s, -2 * s), new Point(5 * s, 2 * s));
-                    dc.DrawLine(new Pen(AlphaBrush(th.Background, 145), 1.0 * s), new Point(-2 * s, -6 * s), new Point(3 * s, 5 * s));
+                    // Cozy wound yarn ball with layered curved strands
+                    Color baseC = PetRenderer.NightSafe(th, th.Accent);
+                    Color hiC = PetRenderer.Blend(baseC, th.TextPrimary, 0.32);
+                    Color loC = PetRenderer.Blend(baseC, th.Background, 0.42);
+                    RadialGradientBrush rg = new RadialGradientBrush(hiC, loC) { GradientOrigin = new Point(0.32, 0.28), Center = new Point(0.38, 0.34), RadiusX = 0.72, RadiusY = 0.72 };
+                    dc.DrawGeometry(rg, new Pen(Solid(PetRenderer.Blend(baseC, th.Background, 0.52)), 1.15), ballGeo);
+                    dc.PushClip(ballGeo);
+                    Pen y1 = new Pen(AlphaBrush(th.Background, 145), Math.Max(1.1, 1.4 * s));
+                    Pen y2 = new Pen(AlphaBrush(hiC, 155), Math.Max(0.9, 1.1 * s));
+                    dc.DrawEllipse(null, y1, new Point(0, -r * 0.15), r * 0.95, r * 0.42);
+                    dc.DrawEllipse(null, y1, new Point(-r * 0.12, r * 0.18), r * 0.88, r * 0.48);
+                    dc.DrawLine(y2, new Point(-r * 0.65, -r * 0.75), new Point(r * 0.72, r * 0.58));
+                    dc.DrawLine(y1, new Point(-r * 0.78, r * 0.45), new Point(r * 0.55, -r * 0.72));
+                    dc.Pop();
                 }
                 else
                 {
-                    dc.DrawEllipse(Solid(th.Accent), new Pen(Solid(th.Background), 1.0), new Point(0, 0), 8.0 * s, 8.0 * s);
-                    dc.DrawEllipse(AlphaBrush(th.TextPrimary, 120), null, new Point(-2 * s, -2 * s), 2.5 * s, 2.5 * s);
+                    // Soft two-tone stitched plush/rubber play ball
+                    Color baseC = PetRenderer.NightSafe(th, th.Accent);
+                    Color altC = PetRenderer.Blend(baseC, th.TextPrimary, 0.36);
+                    Color loC = PetRenderer.Blend(baseC, th.Background, 0.42);
+                    RadialGradientBrush rg = new RadialGradientBrush(altC, loC) { GradientOrigin = new Point(0.32, 0.28), Center = new Point(0.38, 0.34), RadiusX = 0.72, RadiusY = 0.72 };
+                    dc.DrawGeometry(rg, new Pen(Solid(PetRenderer.Blend(baseC, th.Background, 0.5)), 1.15), ballGeo);
+                    dc.PushClip(ballGeo);
+                    dc.DrawEllipse(AlphaBrush(th.Surface, 120), null, new Point(0, 0), r * 0.44, r * 1.05);
+                    dc.DrawLine(new Pen(AlphaBrush(th.Background, 125), 1.1 * s), new Point(-r, 0), new Point(r, 0));
+                    dc.Pop();
                 }
+
+                // Subtle soft matte specular highlight
+                dc.DrawEllipse(AlphaBrush(th.TextPrimary, 72), null, new Point(-r * 0.32, -r * 0.34), r * 0.24, r * 0.16);
                 dc.Pop();
                 dc.Pop();
-            }
-
-            private void DrawPet(DrawingContext dc, PetSpecies sp, double px, double py, ThemePalette th, PetState st, double s)
-            {
-                s = s * 1.24;
-                Color coat = _o.NightSafe(st.ResolveCoatColor(th));
-                Color dark = _o.Blend(coat, th.Background, 0.45);
-                Color innerEar = _o.NightSafe(Color.FromRgb(186, 134, 126));
-
-                bool dragging = _o._isDraggingPet;
-                bool sleeping = !dragging && (_o._activity == PetActivity.Sleeping);
-                bool sunbathing = !dragging && (_o._activity == PetActivity.Sunbathing);
-                bool grooming = !dragging && (_o._activity == PetActivity.Grooming);
-                bool stretching = !dragging && (_o._activity == PetActivity.Stretching);
-                bool sniffing = !dragging && (_o._activity == PetActivity.Sniffing);
-                bool eatingOrDrink = !dragging && (_o._activity == PetActivity.Eating || _o._activity == PetActivity.Drinking);
-                bool vibing = !dragging && (_o._activity == PetActivity.MusicVibing || (_o.IsMusicActive() && !sleeping));
-                bool walking = !dragging && (Math.Abs(_o._targetX - _o._petX) > 0.008);
-                bool happy = _o._happyWiggle > 0.1 || _o._activity == PetActivity.Playing || sunbathing;
-                bool closedEyes = !dragging && (sleeping || _o._isBlinking || sunbathing);
-
-                double breathe = Math.Sin(_o._animTime * (sleeping ? 1.8 : 3.2)) * 1.5 * s;
-                double musicBounce = vibing ? (Math.Abs(Math.Sin(_o._animTime * 8.5)) * (2.6 + _o._smoothBass * 5.2 + _o._beatPulse * 2.5) * s * Math.Max(0.35, _o._musicEnergy)) : 0;
-                double walkCycle = walking ? Math.Sin(_o._animTime * (sp == PetSpecies.Dog ? 12.0 : 14.0)) : 0;
-                double dir = _o._facingRight ? 1.0 : -1.0;
-
-                // Squash & stretch on landing / dragging
-                double scaleX = 1.0 + _o._landingSquash * 0.14 - (dragging ? 0.08 : 0);
-                double scaleY = 1.0 - _o._landingSquash * 0.12 + (dragging ? 0.11 : 0);
-                double dragSway = dragging ? Math.Sin(_o._animTime * 10.0) * 6.0 : 0;
-
-                dc.PushTransform(new TranslateTransform(px, py - musicBounce));
-                if (Math.Abs(dragSway) > 0.01) dc.PushTransform(new RotateTransform(dragSway));
-                dc.PushTransform(new ScaleTransform(dir * scaleX, scaleY));
-
-                Brush coatB = Solid(coat);
-                Brush eyeB = Solid(th.Background);
-                Pen lineP = new Pen(Solid(dark), Math.Max(1.0, 1.4 * s));
-
-                double earFlick = _o._earTwitch * Math.Sin(_o._animTime * 42.0) * 3.0 * s;
-
-                if (sp == PetSpecies.Cat)
-                {
-                    double tailWave = Math.Sin(_o._animTime * (vibing ? 9.0 : (happy ? 5.5 : 2.1))) * (stretching ? 2.5 : 7.5) * s;
-                    StreamGeometry tail = new StreamGeometry();
-                    using (StreamGeometryContext ctx = tail.Open())
-                    {
-                        ctx.BeginFigure(new Point(-18 * s, -12 * s), false, false);
-                        ctx.QuadraticBezierTo(new Point(-36 * s, (stretching ? -36 : -22) * s + tailWave), new Point(-28 * s, (stretching ? -44 : -36) * s + tailWave), true, false);
-                    }
-                    tail.Freeze();
-                    dc.DrawGeometry(null, new Pen(coatB, Math.Max(3.5, 6.2 * s)) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, tail);
-
-                    // Animated little paws
-                    if (!sleeping)
-                    {
-                        double pOff = dragging ? 6 * s : walkCycle * 5 * s;
-                        double fReach = stretching ? 10 * s : 0;
-                        dc.DrawRoundedRectangle(coatB, lineP, new Rect(-13 * s - pOff * 0.6, -4 * s + (dragging ? 4 * s : 0), 6.5 * s, 8 * s), 3 * s, 3 * s);
-                        dc.DrawRoundedRectangle(coatB, lineP, new Rect(7 * s + pOff * 0.6 + fReach, -4 * s + (dragging ? 4 * s : 0), 6.5 * s, 8 * s), 3 * s, 3 * s);
-                    }
-
-                    // Body (longer/lower during cozy stretch!)
-                    dc.DrawEllipse(coatB, lineP, new Point(0, (stretching ? -10 : -14) * s + breathe * 0.4), (sleeping || stretching ? 25 : 21) * s, (sleeping ? 12.5 : (stretching ? 10 : 14)) * s + breathe * 0.45);
-
-                    double hx = sleeping ? 12 * s : (stretching ? 18 * s : 15 * s);
-                    double hy = sleeping ? -17 * s : ((stretching ? -21 : -28) * s + (eatingOrDrink ? 10 * s : 0) + (sniffing ? 8 * s : 0));
-
-                    dc.PushTransform(new TranslateTransform(hx, hy));
-                    dc.PushTransform(new RotateTransform(_o._headTilt));
-                    DrawTriangleEar(dc, -9 * s, -8 * s, -12 * s + earFlick, -22 * s, -1 * s, -13 * s, coatB, innerEar);
-                    DrawTriangleEar(dc, 1 * s, -13 * s, 10 * s - earFlick * 0.6, -23 * s, 11 * s, -7 * s, coatB, innerEar);
-                    dc.DrawEllipse(coatB, lineP, new Point(0, 0), 13 * s, 12 * s);
-                    if (dragging)
-                        DrawSurprisedFace(dc, 3 * s, -1 * s, eyeB, innerEar, s);
-                    else
-                        DrawEyesAndNose(dc, 3 * s, -1 * s, closedEyes, eyeB, innerEar, s);
-                    // Grooming paw raised to face!
-                    if (grooming)
-                    {
-                        double pawBob = Math.Sin(_o._animTime * 9.0) * 3.0 * s;
-                        dc.DrawEllipse(coatB, lineP, new Point(8 * s, 4 * s + pawBob), 4.5 * s, 3.8 * s);
-                    }
-                    dc.Pop();
-                    dc.Pop();
-                }
-                else if (sp == PetSpecies.Dog)
-                {
-                    // Happy sweeping wagging tail
-                    double wag = Math.Sin(_o._animTime * (vibing ? 16 : (happy ? 13 : 4.2))) * 10 * s;
-                    StreamGeometry tail = new StreamGeometry();
-                    using (StreamGeometryContext ctx = tail.Open())
-                    {
-                        ctx.BeginFigure(new Point(-21 * s, -16 * s), false, false);
-                        ctx.QuadraticBezierTo(new Point(-36 * s, -22 * s + wag * 0.6), new Point(-33 * s, -34 * s + wag), true, false);
-                    }
-                    tail.Freeze();
-                    dc.DrawGeometry(null, new Pen(coatB, Math.Max(3.5, 6.0 * s)) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, tail);
-
-                    // Four bouncy paws
-                    if (!sleeping)
-                    {
-                        double lp = dragging ? 6 * s : walkCycle * 5.5 * s;
-                        double stretchOut = stretching ? 11 * s : 0;
-                        dc.DrawRoundedRectangle(coatB, lineP, new Rect(-16 * s - lp * 0.6, -5 * s + (dragging ? 4 * s : 0), 7 * s, 11 * s), 3.2 * s, 3.2 * s);
-                        dc.DrawRoundedRectangle(coatB, lineP, new Rect(9 * s + lp * 0.6 + stretchOut, -5 * s + (dragging ? 4 * s : 0), 7 * s, 11 * s), 3.2 * s, 3.2 * s);
-                    }
-
-                    // Friendly solid body
-                    dc.DrawEllipse(coatB, lineP, new Point(0, (stretching ? -12 : -15) * s + breathe * 0.4), (sleeping ? 26 : 24) * s, (sleeping ? 13.5 : (stretching ? 11.5 : 14.5)) * s + breathe * 0.45);
-                    // Cozy accent collar + tiny brass tag
-                    dc.DrawRoundedRectangle(Solid(th.Accent), null, new Rect(8 * s, -23 * s, 11 * s, 5 * s), 2.5 * s, 2.5 * s);
-                    dc.DrawEllipse(Solid(th.TextPrimary), null, new Point(15 * s, -16 * s), 2.4 * s, 2.4 * s);
-
-                    double hx = sleeping ? 14 * s : (stretching ? 21 * s : 17 * s);
-                    double hy = sleeping ? -19 * s : ((stretching ? -22 : -30) * s + (eatingOrDrink ? 10 * s : 0) + (sniffing ? 8 * s : 0));
-
-                    dc.PushTransform(new TranslateTransform(hx, hy));
-                    dc.PushTransform(new RotateTransform(_o._headTilt));
-                    // Back floppy ear
-                    dc.DrawEllipse(Solid(dark), null, new Point(9 * s, -1 * s + earFlick * 0.4), 4.8 * s, 9.5 * s);
-                    // Snout + head
-                    dc.DrawEllipse(coatB, lineP, new Point(0, 0), 13.5 * s, 12.5 * s);
-                    dc.DrawEllipse(coatB, lineP, new Point(10 * s, 3 * s), 7.5 * s, 5.5 * s);
-                    // Front floppy ear
-                    dc.DrawEllipse(Solid(dark), lineP, new Point(-9 * s, 1 * s - earFlick * 0.4), 5.2 * s, 10.5 * s);
-                    if (dragging)
-                        DrawSurprisedFace(dc, 5 * s, -2 * s, eyeB, dark, s);
-                    else
-                        DrawEyesAndNose(dc, 5 * s, -2 * s, closedEyes, eyeB, dark, s);
-                    // Happy tongue peeking out when vibing/playing!
-                    if ((happy || vibing) && !sleeping && !eatingOrDrink && !dragging)
-                        dc.DrawEllipse(Solid(innerEar), null, new Point(12 * s, 7.5 * s), 2.6 * s, 3.8 * s);
-                    dc.Pop();
-                    dc.Pop();
-                }
-                else if (sp == PetSpecies.Bird)
-                {
-                    double wingFlutter = Math.Sin(_o._animTime * (vibing ? 20 : (grooming ? 12 : 6))) * (vibing ? 3.8 : 2.2) * s;
-                    dc.DrawRoundedRectangle(Solid(dark), null, new Rect(-20 * s, -6 * s, 14 * s, 6 * s), 3 * s, 3 * s);
-                    dc.DrawEllipse(coatB, lineP, new Point(0, -8 * s + breathe * 0.3), 14 * s, 12 * s);
-                    dc.DrawEllipse(Solid(dark), null, new Point(-3 * s, -7 * s + wingFlutter * 0.4), 9 * s, 5.5 * s);
-                    StreamGeometry beak = new StreamGeometry();
-                    using (StreamGeometryContext ctx = beak.Open())
-                    {
-                        ctx.BeginFigure(new Point(13 * s, -12 * s), true, true);
-                        ctx.LineTo(new Point(21 * s, -9 * s), true, false);
-                        ctx.LineTo(new Point(13 * s, -6 * s), true, false);
-                    }
-                    beak.Freeze();
-                    dc.DrawGeometry(Solid(th.Accent), null, beak);
-                    dc.DrawEllipse(AlphaBrush(innerEar, 130), null, new Point(9.5 * s, -7.8 * s), 2.1 * s, 1.4 * s);
-                    if (closedEyes)
-                    {
-                        StreamGeometry be = new StreamGeometry();
-                        using (StreamGeometryContext ctx = be.Open())
-                        {
-                            ctx.BeginFigure(new Point(4.8 * s, -11.2 * s), false, false);
-                            ctx.QuadraticBezierTo(new Point(7.5 * s, -9.2 * s), new Point(10.2 * s, -11.2 * s), true, false);
-                        }
-                        be.Freeze();
-                        dc.DrawGeometry(null, new Pen(eyeB, 1.4 * s) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, be);
-                    }
-                    else
-                    {
-                        dc.DrawEllipse(eyeB, null, new Point(7.5 * s, -11 * s), dragging ? 2.6 * s : 2.1 * s, dragging ? 2.6 * s : 2.1 * s);
-                    }
-                    Pen legP = new Pen(Solid(th.Accent), 1.6 * s) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-                    dc.DrawLine(legP, new Point(-3 * s, 3 * s), new Point(-3 * s, 12.5 * s));
-                    dc.DrawLine(legP, new Point(4 * s, 3 * s), new Point(4 * s, 12.5 * s));
-                    dc.DrawLine(legP, new Point(-5.5 * s, 12.5 * s), new Point(-0.5 * s, 12.5 * s));
-                    dc.DrawLine(legP, new Point(1.5 * s, 12.5 * s), new Point(6.5 * s, 12.5 * s));
-                }
-                else if (sp == PetSpecies.Chihuahua)
-                {
-                    double wag = Math.Sin(_o._animTime * (vibing ? 18 : (happy ? 15 : 4.5))) * 7.5 * s;
-                    dc.DrawLine(new Pen(coatB, 4.2 * s) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, new Point(-17 * s, -12 * s), new Point(-24 * s, -24 * s + wag));
-                    dc.DrawEllipse(coatB, lineP, new Point(0, -11 * s + breathe * 0.3), 18 * s, 11 * s);
-                    double lp = dragging ? 4 * s : walkCycle * 4.5 * s;
-                    dc.DrawRoundedRectangle(coatB, null, new Rect(-12 * s - lp * 0.5, -3 * s + (dragging ? 4 * s : 0), 5 * s, 8 * s), 2 * s, 2 * s);
-                    dc.DrawRoundedRectangle(coatB, null, new Rect(7 * s + lp * 0.5, -3 * s + (dragging ? 4 * s : 0), 5 * s, 8 * s), 2 * s, 2 * s);
-
-                    double hx = 14 * s, hy = sleeping ? -16 * s : -24 * s + (eatingOrDrink ? 9 * s : 0) + (sniffing ? 7 * s : 0);
-                    dc.PushTransform(new TranslateTransform(hx, hy));
-                    dc.PushTransform(new RotateTransform(_o._headTilt));
-                    DrawTriangleEar(dc, -10 * s, -6 * s, -18 * s + earFlick, -26 * s, -2 * s, -11 * s, coatB, innerEar);
-                    DrawTriangleEar(dc, 2 * s, -11 * s, 16 * s - earFlick * 0.6, -27 * s, 11 * s, -5 * s, coatB, innerEar);
-                    dc.DrawEllipse(coatB, lineP, new Point(0, 0), 11.5 * s, 11 * s);
-                    if (dragging)
-                        DrawSurprisedFace(dc, 3 * s, -1 * s, eyeB, dark, s);
-                    else
-                        DrawEyesAndNose(dc, 3 * s, -1 * s, closedEyes, eyeB, dark, s);
-                    dc.Pop();
-                    dc.Pop();
-                }
-                else if (sp == PetSpecies.GuineaPig)
-                {
-                    double waddle = walking ? Math.Sin(_o._animTime * 16.0) * 3.0 : 0;
-                    dc.PushTransform(new RotateTransform(waddle));
-                    dc.DrawEllipse(coatB, lineP, new Point(0, -10 * s + breathe * 0.5), 24 * s, 14 * s);
-                    dc.DrawEllipse(AlphaBrush(dark, 115), null, new Point(-6 * s, -12 * s), 10 * s, 9 * s);
-                    dc.DrawEllipse(Solid(dark), null, new Point(8 * s, -20 * s + earFlick * 0.35), 5.5 * s, 4 * s);
-                    double twitch = Math.Sin(_o._animTime * (sniffing ? 20.0 : 9.0)) * 0.9 * s;
-                    if (dragging)
-                        DrawSurprisedFace(dc, 15 * s, -12 * s, eyeB, innerEar, s);
-                    else
-                        DrawEyesAndNose(dc, 15 * s, -12 * s + twitch * 0.3, closedEyes, eyeB, innerEar, s);
-                    dc.Pop();
-                }
-                else // Rabbit
-                {
-                    dc.DrawEllipse(Solid(th.TextPrimary), null, new Point(-20 * s, -11 * s), 6.5 * s, 6.5 * s);
-                    double hop = (walking || _o._activity == PetActivity.Playing) ? Math.Abs(Math.Sin(_o._animTime * 8.5)) * -10 * s : 0;
-                    dc.DrawEllipse(coatB, lineP, new Point(0, -12 * s + hop + breathe * 0.4), 19 * s, 13 * s);
-                    double hx = 13 * s, hy = (sleeping ? -17 * s : -26 * s) + hop + (eatingOrDrink ? 8 * s : 0);
-                    double earTilt = sleeping ? -8 * s : (grooming ? -10 * s : 0);
-                    dc.PushTransform(new TranslateTransform(hx, hy));
-                    dc.PushTransform(new RotateTransform(_o._headTilt));
-                    dc.DrawEllipse(coatB, lineP, new Point(-6 * s + earTilt + earFlick * 0.4, -18 * s), 4.5 * s, 13 * s);
-                    dc.DrawEllipse(Solid(innerEar), null, new Point(-6 * s + earTilt + earFlick * 0.4, -18 * s), 2.1 * s, 8.5 * s);
-                    dc.DrawEllipse(coatB, lineP, new Point(3 * s + earTilt * 0.6 - earFlick * 0.3, -19 * s), 4.5 * s, 13.5 * s);
-                    dc.DrawEllipse(Solid(innerEar), null, new Point(3 * s + earTilt * 0.6 - earFlick * 0.3, -19 * s), 2.1 * s, 8.8 * s);
-                    dc.DrawEllipse(coatB, lineP, new Point(0, 0), 12 * s, 11 * s);
-                    if (dragging)
-                        DrawSurprisedFace(dc, 3 * s, -1 * s, eyeB, innerEar, s);
-                    else
-                        DrawEyesAndNose(dc, 3 * s, -1 * s, closedEyes, eyeB, innerEar, s);
-                    dc.Pop();
-                    dc.Pop();
-                }
-
-                dc.Pop(); // scale
-                if (Math.Abs(dragSway) > 0.01) dc.Pop();
-                dc.Pop(); // translate
-            }
-
-            private static void DrawTriangleEar(DrawingContext dc, double x1, double y1, double x2, double y2, double x3, double y3, Brush outer, Color inner)
-            {
-                StreamGeometry g = new StreamGeometry();
-                using (StreamGeometryContext ctx = g.Open())
-                {
-                    ctx.BeginFigure(new Point(x1, y1), true, true);
-                    ctx.LineTo(new Point(x2, y2), true, false);
-                    ctx.LineTo(new Point(x3, y3), true, false);
-                }
-                g.Freeze();
-                dc.DrawGeometry(outer, null, g);
-
-                StreamGeometry ig = new StreamGeometry();
-                using (StreamGeometryContext ctx = ig.Open())
-                {
-                    double cx = (x1 + x2 + x3) / 3.0;
-                    double cy = (y1 + y2 + y3) / 3.0;
-                    ctx.BeginFigure(new Point((x1 + cx) * 0.5, (y1 + cy) * 0.5), true, true);
-                    ctx.LineTo(new Point((x2 + cx) * 0.5, (y2 + cy) * 0.5), true, false);
-                    ctx.LineTo(new Point((x3 + cx) * 0.5, (y3 + cy) * 0.5), true, false);
-                }
-                ig.Freeze();
-                dc.DrawGeometry(AlphaBrush(inner, 185), null, ig);
-            }
-
-            private static void DrawSurprisedFace(DrawingContext dc, double cx, double cy, Brush eyeB, Color noseC, double s)
-            {
-                dc.DrawEllipse(eyeB, null, new Point(cx - 3.6 * s, cy - 1 * s), 2.5 * s, 2.7 * s);
-                dc.DrawEllipse(eyeB, null, new Point(cx + 3.6 * s, cy - 1 * s), 2.5 * s, 2.7 * s);
-                dc.DrawEllipse(Solid(noseC), null, new Point(cx + 0.5 * s, cy + 3.2 * s), 1.9 * s, 1.5 * s);
-            }
-
-            private static void DrawEyesAndNose(DrawingContext dc, double cx, double cy, bool closed, Brush eyeB, Color noseC, double s)
-            {
-                if (closed)
-                {
-                    Pen ep = new Pen(eyeB, Math.Max(1.2, 1.5 * s)) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-                    StreamGeometry le = new StreamGeometry();
-                    using (StreamGeometryContext ctx = le.Open())
-                    {
-                        ctx.BeginFigure(new Point(cx - 5.5 * s, cy - 0.5 * s), false, false);
-                        ctx.QuadraticBezierTo(new Point(cx - 3.2 * s, cy + 1.8 * s), new Point(cx - 1.0 * s, cy - 0.5 * s), true, false);
-                    }
-                    le.Freeze();
-                    dc.DrawGeometry(null, ep, le);
-
-                    StreamGeometry re = new StreamGeometry();
-                    using (StreamGeometryContext ctx = re.Open())
-                    {
-                        ctx.BeginFigure(new Point(cx + 1.5 * s, cy - 0.5 * s), false, false);
-                        ctx.QuadraticBezierTo(new Point(cx + 3.8 * s, cy + 1.8 * s), new Point(cx + 6.0 * s, cy - 0.5 * s), true, false);
-                    }
-                    re.Freeze();
-                    dc.DrawGeometry(null, ep, re);
-                }
-                else
-                {
-                    dc.DrawEllipse(eyeB, null, new Point(cx - 3.5 * s, cy - 1 * s), 2.0 * s, 2.2 * s);
-                    dc.DrawEllipse(eyeB, null, new Point(cx + 3.5 * s, cy - 1 * s), 2.0 * s, 2.2 * s);
-                }
-                dc.DrawEllipse(Solid(noseC), null, new Point(cx + 0.5 * s, cy + 3.2 * s), 2.0 * s, 1.5 * s);
+                dc.Pop();
             }
 
             private void DrawMoodBubble(DrawingContext dc, double x, double y, ThemePalette th, PetState st, double s)
@@ -2415,19 +2456,14 @@ namespace Vesper.Widgets
                 else if (st.Sunlight < 35 && !st.CurtainOpen) need = "sun";
                 else if (st.Happiness < 35) need = "play";
                 if (need.Length == 0) return;
-
                 double bob = Math.Sin(_o._animTime * 2.5) * 3 * s;
                 Rect br = new Rect(x - 13 * s, y - 24 * s + bob, 26 * s, 20 * s);
                 dc.DrawRoundedRectangle(AlphaBrush(th.Background, 200), new Pen(AlphaBrush(th.Accent, 140), 1.0), br, 9 * s, 9 * s);
                 Point center = new Point(br.X + br.Width / 2, br.Y + br.Height / 2);
-                if (need == "sun")
-                    dc.DrawEllipse(Solid(th.Accent), null, center, 4.5 * s, 4.5 * s);
-                else if (need == "water")
-                    dc.DrawEllipse(Solid(_o.NightSafe(Color.FromRgb(118, 154, 178))), null, center, 3.8 * s, 4.5 * s);
-                else if (need == "food")
-                    dc.DrawRoundedRectangle(Solid(th.Accent), null, new Rect(center.X - 5 * s, center.Y - 2 * s, 10 * s, 5 * s), 2 * s, 2 * s);
-                else
-                    dc.DrawEllipse(null, new Pen(Solid(th.Accent), 1.8 * s), center, 4.5 * s, 4.5 * s);
+                if (need == "sun") dc.DrawEllipse(Solid(th.Accent), null, center, 4.5 * s, 4.5 * s);
+                else if (need == "water") dc.DrawEllipse(Solid(PetRenderer.NightSafe(th, Color.FromRgb(118, 154, 178))), null, center, 3.8 * s, 4.5 * s);
+                else if (need == "food") dc.DrawRoundedRectangle(Solid(th.Accent), null, new Rect(center.X - 5 * s, center.Y - 2 * s, 10 * s, 5 * s), 2 * s, 2 * s);
+                else dc.DrawEllipse(null, new Pen(Solid(th.Accent), 1.8 * s), center, 4.5 * s, 4.5 * s);
             }
 
             private void DrawParticles(DrawingContext dc, double w, double h, ThemePalette th, double s)
@@ -2437,13 +2473,10 @@ namespace Vesper.Widgets
                     Particle pt = _o._particles[i];
                     double fade = 1.0 - (pt.Life / pt.MaxLife);
                     byte a = (byte)Math.Max(0, Math.Min(230, fade * 220));
-                    double px = pt.X * w;
-                    double py = pt.Y * h;
-
+                    double px = pt.X * w, py = pt.Y * h;
                     if (pt.Kind == "heart")
                     {
-                        Color hc = _o.NightSafe(Color.FromRgb(206, 128, 122));
-                        Brush hb = AlphaBrush(hc, a);
+                        Brush hb = AlphaBrush(PetRenderer.NightSafe(th, Color.FromRgb(206, 128, 122)), a);
                         double r = 3.6 * pt.Size * s;
                         dc.DrawEllipse(hb, null, new Point(px - r * 0.7, py), r, r);
                         dc.DrawEllipse(hb, null, new Point(px + r * 0.7, py), r, r);
@@ -2476,20 +2509,14 @@ namespace Vesper.Widgets
                     else if (pt.Kind == "ripple")
                     {
                         double rr = (1.0 - fade) * 14 * s + 3 * s;
-                        dc.DrawEllipse(null, new Pen(AlphaBrush(_o.NightSafe(Color.FromRgb(128, 166, 192)), a), 1.2 * s), new Point(px, py), rr, rr * 0.35);
+                        dc.DrawEllipse(null, new Pen(AlphaBrush(PetRenderer.NightSafe(th, Color.FromRgb(128, 166, 192)), a), 1.2 * s), new Point(px, py), rr, rr * 0.35);
                     }
                     else if (pt.Kind == "drop" || pt.Kind == "mist")
-                    {
-                        dc.DrawEllipse(AlphaBrush(_o.NightSafe(Color.FromRgb(128, 166, 192)), a), null, new Point(px, py), 2.1 * pt.Size * s, 2.8 * pt.Size * s);
-                    }
+                        dc.DrawEllipse(AlphaBrush(PetRenderer.NightSafe(th, Color.FromRgb(128, 166, 192)), a), null, new Point(px, py), 2.1 * pt.Size * s, 2.8 * pt.Size * s);
                     else if (pt.Kind == "dust")
-                    {
                         dc.DrawEllipse(AlphaBrush(th.TextMuted, (byte)(a * 0.65)), null, new Point(px, py), 3.2 * pt.Size * s, 2.2 * pt.Size * s);
-                    }
                     else
-                    {
                         dc.DrawEllipse(AlphaBrush(th.Accent, a), null, new Point(px, py), 2.5 * pt.Size * s, 2.5 * pt.Size * s);
-                    }
                 }
             }
         }

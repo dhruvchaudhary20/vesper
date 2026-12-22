@@ -186,6 +186,17 @@ namespace Vesper.Widgets
             UpdateVisuals();
         }
 
+        public void PetToggleStartPause()
+        {
+            _running = !_running;
+            UpdateVisuals();
+        }
+
+        public bool PetTryNibbleStart(out Point relCenter)
+        {
+            return NibbleElementTemporarily(_btnStart, 18.0, this, out relCenter);
+        }
+
         protected override void OnResized(double width, double height)
         {
             if (width < 40 || height < 40) return;

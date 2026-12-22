@@ -158,6 +158,19 @@ namespace Vesper.Widgets
             if (_sw.IsRunning) UpdateTime();
         }
 
+        public void PetToggleStartPause()
+        {
+            if (_sw.IsRunning) _sw.Stop();
+            else _sw.Start();
+            UpdateButtons();
+            UpdateTime();
+        }
+
+        public bool PetTryNibbleStart(out Point relCenter)
+        {
+            return NibbleElementTemporarily(_btnStart, 18.0, this, out relCenter);
+        }
+
         protected override void OnResized(double width, double height)
         {
             if (width < 40 || height < 40) return;

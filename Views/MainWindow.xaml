@@ -40,6 +40,9 @@
                        IsHitTestVisible="False"/>
         </Grid>
 
+        <!-- Pass-through overlay where the pet roams outside its room across widget borders -->
+        <Grid x:Name="PetRoamHost" Background="{x:Null}"/>
+
         <!-- Dimming overlay (softens glare at night) -->
         <Rectangle x:Name="DimScrim" Fill="Black" Opacity="0" IsHitTestVisible="False"/>
 

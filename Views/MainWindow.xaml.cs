@@ -22,6 +22,8 @@ namespace Vesper.Views
         private readonly MediaService _media = new MediaService();
         private readonly WeatherService _weather;
         private readonly SystemStatsService _stats = new SystemStatsService();
+        private PetRoamOverlay _petRoam;
+        private PetWidget _activePetWidget;
 
         private readonly DispatcherTimer _fastTimer;
         private readonly DispatcherTimer _secondTimer;
@@ -61,6 +63,20 @@ namespace Vesper.Views
             _weather = new WeatherService(_settings);
             _media.FetchLyricsEnabled = _settings.FetchSyncedLyrics;
 
+            _petRoam = new PetRoamOverlay(_audio);
+            _petRoam.ReturnedHome += delegate
+            {
+                if (_activePetWidget != null) _activePetWidget.TriggerReturnEnter();
+            };
+            _petRoam.ReturnedHomeAt += delegate(double normX)
+            {
+                if (_activePetWidget != null) _activePetWidget.TriggerReturnEnterAt(normX);
+            };
+            _petRoam.RealActionRequested += OnPetRealAction;
+            _petRoam.TryNibbleCallback = OnPetTryNibble;
+            _petRoam.PetStatsSaved += SaveSettingsSilently;
+            PetRoamHost.Children.Add(_petRoam);
+
             WireHudButtons();
 
             Loaded += OnLoaded;
@@ -73,6 +89,7 @@ namespace Vesper.Views
                 {
                     for (int i = 0; i < _hosts.Count; i++)
                         _hosts[i].Widget.OnMediaUpdated(snap);
+                    if (_petRoam != null) _petRoam.UpdateMedia(snap);
                 }));
             };
             _weather.WeatherUpdated += delegate(WeatherData data)
@@ -81,6 +98,7 @@ namespace Vesper.Views
                 {
                     for (int i = 0; i < _hosts.Count; i++)
                         _hosts[i].Widget.OnWeatherUpdated(data);
+                    if (_petRoam != null) _petRoam.UpdateWeather(data);
                 }));
             };
             _stats.StatsUpdated += delegate(SystemStatsSnapshot snap)
@@ -89,6 +107,7 @@ namespace Vesper.Views
                 {
                     for (int i = 0; i < _hosts.Count; i++)
                         _hosts[i].Widget.OnStatsUpdated(snap);
+                    if (_petRoam != null) _petRoam.UpdateStats(snap);
                 }));
             };
 
@@ -285,6 +304,7 @@ namespace Vesper.Views
 
             for (int i = 0; i < _hosts.Count; i++)
                 ApplyHostStyle(_hosts[i]);
+            if (_petRoam != null) _petRoam.Configure(_theme, _settings);
 
             for (int i = 0; i < _dimWindows.Count; i++)
                 _dimWindows[i].Background = _theme.BgBrush;
@@ -470,6 +490,8 @@ namespace Vesper.Views
         private void RebuildWidgets()
         {
             _settings.EnsurePages();
+            if (_petRoam != null && _petRoam.IsActive) _petRoam.ForceReturnHome();
+            _activePetWidget = null;
             WidgetStage.Children.Clear();
             _hosts.Clear();
 
@@ -610,7 +632,54 @@ namespace Vesper.Views
                 case WidgetKind.Stopwatch: return new StopwatchWidget();
                 case WidgetKind.Weather: return new WeatherWidget(_weather);
                 case WidgetKind.SystemStats: return new SystemStatsWidget();
-                case WidgetKind.Pet: return new PetWidget(_audio, SaveSettingsSilently);
+                case WidgetKind.Pet:
+                {
+                    PetWidget pw = new PetWidget(_audio, SaveSettingsSilently);
+                    _activePetWidget = pw;
+                    pw.PetRequestedExit += delegate(PetSpecies sp, double gateNormY)
+                    {
+                        if (_petRoam == null || !_settings.PetFreeRoam) return;
+                        Rect roomRect = GetHostRect(WidgetKind.Pet);
+                        if (!roomRect.IsEmpty)
+                        {
+                            _petRoam.Configure(_theme, _settings);
+                            _petRoam.BeginExitFromRoom(roomRect, gateNormY);
+                        }
+                        else pw.TriggerReturnEnter();
+                    };
+                    pw.CallHomeRequested += delegate
+                    {
+                        if (_petRoam != null)
+                        {
+                            Rect roomRect = GetHostRect(WidgetKind.Pet);
+                            if (!roomRect.IsEmpty) _petRoam.CallHome(roomRect);
+                            else _petRoam.ForceReturnHome();
+                        }
+                    };
+                    pw.PetDragHandoffStart += delegate(Point localPt)
+                    {
+                        if (_petRoam == null) return;
+                        Rect r = GetHostRect(WidgetKind.Pet);
+                        if (!r.IsEmpty)
+                        {
+                            _petRoam.Configure(_theme, _settings);
+                            _petRoam.BeginExternalDrag(new Point(r.Left + localPt.X, r.Top + localPt.Y));
+                        }
+                    };
+                    pw.PetDragHandoffMove += delegate(Point localPt)
+                    {
+                        if (_petRoam == null || !_petRoam.IsActive) return;
+                        Rect r = GetHostRect(WidgetKind.Pet);
+                        if (!r.IsEmpty) _petRoam.UpdateExternalDrag(new Point(r.Left + localPt.X, r.Top + localPt.Y));
+                    };
+                    pw.PetDragHandoffEnd += delegate(Point localPt)
+                    {
+                        if (_petRoam == null || !_petRoam.IsActive) return;
+                        Rect r = GetHostRect(WidgetKind.Pet);
+                        if (!r.IsEmpty) _petRoam.EndExternalDrag(new Point(r.Left + localPt.X, r.Top + localPt.Y), BuildRoamPlatforms());
+                    };
+                    return pw;
+                }
                 default: return new ClockWidget();
             }
         }
@@ -982,10 +1051,164 @@ namespace Vesper.Views
             _openSettings.Show();
         }
 
-        private void OnFastTick(object sender, EventArgs e)
+        private Rect GetHostRect(WidgetKind kind)
         {
             for (int i = 0; i < _hosts.Count; i++)
+            {
+                if (_hosts[i].Item.GetKind() == kind)
+                {
+                    double x = Canvas.GetLeft(_hosts[i].Container);
+                    double y = Canvas.GetTop(_hosts[i].Container);
+                    double w = _hosts[i].Container.Width;
+                    double h = _hosts[i].Container.Height;
+                    if (!double.IsNaN(x) && !double.IsNaN(y) && !double.IsNaN(w) && !double.IsNaN(h))
+                        return new Rect(x, y, w, h);
+                }
+            }
+            return Rect.Empty;
+        }
+
+        private Point? OnPetTryNibble(WidgetKind kind)
+        {
+            try
+            {
+                for (int i = 0; i < _hosts.Count; i++)
+                {
+                    WidgetHost h = _hosts[i];
+                    if (h.Item.GetKind() != kind) continue;
+                    Point relPt;
+                    bool ok = false;
+                    if (kind == WidgetKind.Music && h.Widget is MusicWidget)
+                        ok = ((MusicWidget)h.Widget).PetTryNibbleLyrics(out relPt);
+                    else if (kind == WidgetKind.Pomodoro && h.Widget is PomodoroWidget)
+                        ok = ((PomodoroWidget)h.Widget).PetTryNibbleStart(out relPt);
+                    else if (kind == WidgetKind.Stopwatch && h.Widget is StopwatchWidget)
+                        ok = ((StopwatchWidget)h.Widget).PetTryNibbleStart(out relPt);
+                    else if (kind == WidgetKind.Weather && h.Widget is WeatherWidget)
+                        ok = ((WeatherWidget)h.Widget).PetTryNibbleElement(new Random(), out relPt);
+                    else if (kind == WidgetKind.Calendar && h.Widget is CalendarWidget)
+                        ok = ((CalendarWidget)h.Widget).PetTryNibbleDay(new Random(), out relPt);
+                    else
+                        return null;
+
+                    if (!ok) return null;
+                    double hx = Canvas.GetLeft(h.Container);
+                    double hy = Canvas.GetTop(h.Container);
+                    return new Point(hx + relPt.X, hy + relPt.Y);
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        private void OnPetRealAction(WidgetKind kind)
+        {
+            try
+            {
+                if (kind == WidgetKind.Music)
+                {
+                    _media.TogglePlayPause();
+                    return;
+                }
+                if (kind == WidgetKind.Weather)
+                {
+                    _weather.RefreshNow();
+                    return;
+                }
+                for (int i = 0; i < _hosts.Count; i++)
+                {
+                    VesperWidgetBase w = _hosts[i].Widget;
+                    if (w.Kind != kind) continue;
+                    if (kind == WidgetKind.Clock && w is ClockWidget) { ((ClockWidget)w).PetToggleSeconds(); return; }
+                    if (kind == WidgetKind.Pomodoro && w is PomodoroWidget) { ((PomodoroWidget)w).PetToggleStartPause(); return; }
+                    if (kind == WidgetKind.Stopwatch && w is StopwatchWidget) { ((StopwatchWidget)w).PetToggleStartPause(); return; }
+                    if (kind == WidgetKind.Visualizer && w is VisualizerWidget) { ((VisualizerWidget)w).CycleStyle(); return; }
+                    if (kind == WidgetKind.Calendar && w is CalendarWidget) { ((CalendarWidget)w).PetTapToday(); return; }
+                }
+            }
+            catch { }
+        }
+
+        private List<RoamPlatform> BuildRoamPlatforms()
+        {
+            List<RoamPlatform> platforms = new List<RoamPlatform>();
+            for (int i = 0; i < _hosts.Count; i++)
+            {
+                WidgetHost h = _hosts[i];
+                if (!h.Item.Enabled) continue;
+                double x = Canvas.GetLeft(h.Container);
+                double y = Canvas.GetTop(h.Container);
+                double w = h.Container.Width;
+                double ht = h.Container.Height;
+                if (double.IsNaN(x) || double.IsNaN(y) || double.IsNaN(w) || double.IsNaN(ht)) continue;
+                bool hasBorder = h.Item.ShowCard && _settings.ShowSubtleBorders;
+
+                // Always expose Music progress bar line as a sit-on-able perch ledge!
+                MusicWidget mw = h.Widget as MusicWidget;
+                if (mw != null)
+                {
+                    Rect lineRel;
+                    if (mw.PetTryGetProgressLine(out lineRel))
+                    {
+                        platforms.Add(new RoamPlatform
+                        {
+                            Kind = WidgetKind.Music,
+                            Bounds = new Rect(x + lineRel.Left, y + lineRel.Top, lineRel.Width, 6),
+                            HasBorder = hasBorder,
+                            IsSubLedge = true,
+                            MusicWidget = mw
+                        });
+                    }
+                }
+
+                if (!h.Item.ShowCard) continue;
+                platforms.Add(new RoamPlatform
+                {
+                    Kind = h.Item.GetKind(),
+                    Bounds = new Rect(x, y, w, ht),
+                    IsPetRoom = (h.Item.GetKind() == WidgetKind.Pet),
+                    HasBorder = hasBorder,
+                    VisWidget = h.Widget as VisualizerWidget,
+                    MusicWidget = mw
+                });
+            }
+            return platforms;
+        }
+
+        private DateTime _lastFastTickUtc = DateTime.UtcNow;
+
+        private void OnFastTick(object sender, EventArgs e)
+        {
+            DateTime nowUtc = DateTime.UtcNow;
+            double dt = (nowUtc - _lastFastTickUtc).TotalSeconds;
+            _lastFastTickUtc = nowUtc;
+            if (dt < 0.008 || dt > 0.1) dt = 0.033;
+
+            for (int i = 0; i < _hosts.Count; i++)
                 _hosts[i].Widget.OnFastTick();
+
+            if (_petRoam != null && _petRoam.IsActive)
+            {
+                // Push live Music widget bounds & border state (even when border is OFF!) so Play ball bounces off card OR screen walls!
+                MusicWidget foundMw = null;
+                Rect musicRect = Rect.Empty;
+                bool musicHasBorder = false;
+                for (int i = 0; i < _hosts.Count; i++)
+                {
+                    if (_hosts[i].Item.Enabled && _hosts[i].Widget is MusicWidget)
+                    {
+                        foundMw = (MusicWidget)_hosts[i].Widget;
+                        musicRect = GetHostRect(WidgetKind.Music);
+                        musicHasBorder = _hosts[i].Item.ShowCard && _settings.ShowSubtleBorders;
+                        break;
+                    }
+                }
+                _petRoam.UpdateMusicSurface(foundMw, musicRect, musicHasBorder);
+
+                List<RoamPlatform> platforms = BuildRoamPlatforms();
+                _petRoam.SetPlatformsSnapshot(platforms);
+                _petRoam.Tick(dt, platforms);
+            }
         }
 
         private void OnSecondTick(object sender, EventArgs e)

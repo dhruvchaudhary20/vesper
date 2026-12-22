@@ -125,6 +125,31 @@ namespace Vesper.Widgets
             RenderData(_lastData);
         }
 
+        public bool PetTryNibbleElement(Random rng, out Point relCenter)
+        {
+            relCenter = new Point(0, 0);
+            System.Collections.Generic.List<FrameworkElement> candidates = new System.Collections.Generic.List<FrameworkElement>();
+            if (_iconCanvas != null) candidates.Add(_iconCanvas);
+            if (_tempText != null) candidates.Add(_tempText);
+            if (_condText != null) candidates.Add(_condText);
+            if (_metaText != null) candidates.Add(_metaText);
+            if (_hourlyGrid != null && _hourlyGrid.Visibility == Visibility.Visible)
+            {
+                for (int i = 0; i < _hourlyGrid.Children.Count; i++)
+                {
+                    FrameworkElement fe = _hourlyGrid.Children[i] as FrameworkElement;
+                    if (fe != null) candidates.Add(fe);
+                }
+            }
+            // Filter intact candidates
+            System.Collections.Generic.List<FrameworkElement> intact = new System.Collections.Generic.List<FrameworkElement>();
+            for (int i = 0; i < candidates.Count; i++)
+                if (candidates[i].IsVisible && candidates[i].Opacity >= 0.85) intact.Add(candidates[i]);
+            if (intact.Count == 0) return false;
+            FrameworkElement pick = intact[rng != null ? rng.Next(intact.Count) : 0];
+            return NibbleElementTemporarily(pick, 18.0, this, out relCenter);
+        }
+
         protected override void OnResized(double width, double height)
         {
             if (width < 40 || height < 40) return;

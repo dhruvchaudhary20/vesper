@@ -67,6 +67,13 @@ namespace Vesper.Widgets
             UpdateClockText();
         }
 
+        public void PetToggleSeconds()
+        {
+            Settings.ShowSeconds = !Settings.ShowSeconds;
+            ApplyThemeAndSettings();
+            OnResized(ActualWidth, ActualHeight);
+        }
+
         protected override void OnResized(double width, double height)
         {
             if (width < 40 || height < 40) return;

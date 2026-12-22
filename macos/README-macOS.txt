@@ -1,4 +1,4 @@
-Vesper for macOS - v1.0.0 (Universal: Apple Silicon & Intel)
+Vesper for macOS - v1.1.5 (Universal: Apple Silicon & Intel)
 ===============================================================
 
 Requires macOS 12.0 or later.

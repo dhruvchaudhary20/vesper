@@ -22,7 +22,6 @@ namespace Vesper.Models
         Cat,
         Dog,
         Bird,
-        Chihuahua,
         GuineaPig,
         Rabbit
     }
@@ -379,6 +378,7 @@ namespace Vesper.Models
         public double WaterBowlLevel { get; set; }
         public bool BowlLevelsInitialized { get; set; }
         public bool CurtainOpen { get; set; }
+        public bool GateOpen { get; set; }
         public bool LampOn { get; set; }
         public string AdoptedUtc { get; set; }
         public string LastUpdatedUtc { get; set; }
@@ -406,6 +406,7 @@ namespace Vesper.Models
             WaterBowlLevel = 84;
             BowlLevelsInitialized = true;
             CurtainOpen = true;
+            GateOpen = false;
             LampOn = false;
             string nowIso = DateTime.UtcNow.ToString("o");
             AdoptedUtc = nowIso;
@@ -417,6 +418,8 @@ namespace Vesper.Models
 
         public PetSpecies GetSpecies()
         {
+            if (string.Equals(SpeciesName, "Chihuahua", StringComparison.OrdinalIgnoreCase))
+                return PetSpecies.Dog;
             PetSpecies sp;
             if (Enum.TryParse<PetSpecies>(SpeciesName, true, out sp)) return sp;
             return PetSpecies.Cat;

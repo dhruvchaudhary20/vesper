@@ -207,6 +207,28 @@ namespace Vesper.Widgets
             }
         }
 
+        public void PetTapToday()
+        {
+            _viewMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            _selectedDate = DateTime.Today;
+            RebuildGrid();
+        }
+
+        public bool PetTryNibbleDay(Random rng, out Point relCenter)
+        {
+            relCenter = new Point(0, 0);
+            if (_dayGrid == null || _dayGrid.Children.Count == 0) return false;
+            System.Collections.Generic.List<FrameworkElement> intact = new System.Collections.Generic.List<FrameworkElement>();
+            for (int i = 0; i < _dayGrid.Children.Count; i++)
+            {
+                FrameworkElement fe = _dayGrid.Children[i] as FrameworkElement;
+                if (fe != null && fe.IsVisible && fe.Opacity >= 0.85) intact.Add(fe);
+            }
+            if (intact.Count == 0) return false;
+            FrameworkElement pick = intact[rng != null ? rng.Next(intact.Count) : 0];
+            return NibbleElementTemporarily(pick, 18.0, this, out relCenter);
+        }
+
         protected override void OnResized(double width, double height)
         {
             if (width < 40 || height < 40) return;

@@ -686,6 +686,7 @@
                                 <Button Content="Cozy Room" Style="{StaticResource DarkBtn}" Margin="0,0,8,6" Click="BtnPetPreset_Click"/>
                                 <Button Content="Fill Food Bowl" Style="{StaticResource DarkBtn}" Margin="0,0,8,6" Click="BtnPetFeed_Click"/>
                                 <Button Content="Fill Water Bowl" Style="{StaticResource DarkBtn}" Margin="0,0,8,6" Click="BtnPetWater_Click"/>
+                                <Button Content="Fill Energy" Style="{StaticResource DarkBtn}" Margin="0,0,8,6" Click="BtnPetEnergy_Click"/>
                                 <Button Content="Toggle Curtain" Style="{StaticResource DarkBtn}" Margin="0,0,8,6" Click="BtnPetCurtain_Click"/>
                                 <Button Content="Adopt / Reset" Style="{StaticResource DarkBtn}" Margin="0,0,0,6" Click="BtnPetReset_Click"/>
                             </WrapPanel>
@@ -707,7 +708,7 @@
                             </Grid>
                             <TextBlock Text="Coat / Color (calm, low-glare)" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" Margin="0,0,0,8"/>
                             <WrapPanel x:Name="PetCoatSwatchesPanel" Margin="0,0,0,4"/>
-                            <TextBlock Text="Cat → layered cat tree  ·  Dog → plush cushion &amp; bone  ·  Bird → arched cage &amp; stand  ·  Chihuahua → floor cushion bed  ·  Guinea Pig → cozy hideout &amp; hay  ·  Rabbit → woven nest bed" FontSize="10.5" Foreground="{DynamicResource ThemeMuted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                            <TextBlock Text="Cat → layered cat tree  ·  Dog → plush cushion &amp; bone  ·  Bird → arched cage, stand &amp; swing  ·  Guinea Pig → cozy hideout &amp; hay  ·  Rabbit → woven nest bed" FontSize="10.5" Foreground="{DynamicResource ThemeMuted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                         </StackPanel>
                     </Border>
 
@@ -719,6 +720,30 @@
                             <CheckBox x:Name="ChkPetReactMusic" Content="React to music (gentle head bob &amp; floating notes)"/>
                             <CheckBox x:Name="ChkPetControlsAlways" Content="Always show care buttons inside room (off = hover only)"/>
                             <CheckBox x:Name="ChkPetStatsMini" Content="Show mini name &amp; stat bars in top-left of room"/>
+                            <CheckBox x:Name="ChkPetFreeRoam" Content="Allow pet to roam outside its room through the gate (free roam)"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardGroup}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button Content="Select All" Style="{StaticResource DarkBtn}" Margin="0,0,6,0" Padding="10,4" FontSize="10.5" Click="BtnPetInteractAll_Click"/>
+                                    <Button Content="Select None" Style="{StaticResource DarkBtn}" Padding="10,4" FontSize="10.5" Click="BtnPetInteractNone_Click"/>
+                                </StackPanel>
+                                <TextBlock Text="OUTSIDE WIDGET INTERACTIONS" Style="{StaticResource GroupTag}" VerticalAlignment="Center" Margin="0"/>
+                            </DockPanel>
+                            <TextBlock Text="When free roam is on and the room gate is open, your pet can hop across widgets that have Card/Border enabled (turning off a border makes them fall!). Disable any widget below to prevent real actions on it." FontSize="11" Foreground="{DynamicResource ThemeMuted}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                            <UniformGrid Columns="2">
+                                <CheckBox x:Name="ChkPiClock" Content="Clock (toggle seconds)" Margin="0,0,22,4"/>
+                                <CheckBox x:Name="ChkPiMusic" Content="Music (play / pause)" Margin="0,0,0,4"/>
+                                <CheckBox x:Name="ChkPiPomodoro" Content="Pomodoro (start / pause)" Margin="0,0,22,4"/>
+                                <CheckBox x:Name="ChkPiVisualizer" Content="Visualizer (cycle style)" Margin="0,0,0,4"/>
+                                <CheckBox x:Name="ChkPiCalendar" Content="Calendar (tap today)" Margin="0,0,22,4"/>
+                                <CheckBox x:Name="ChkPiWeather" Content="Weather (refresh forecast)" Margin="0,0,0,4"/>
+                                <CheckBox x:Name="ChkPiStopwatch" Content="Stopwatch (start / pause)" Margin="0,0,22,4"/>
+                                <CheckBox x:Name="ChkPiStats" Content="System Stats (warm CPU nap)" Margin="0,0,0,4"/>
+                            </UniformGrid>
                         </StackPanel>
                     </Border>
                 </StackPanel>

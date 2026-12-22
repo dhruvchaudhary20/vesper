@@ -605,6 +605,16 @@ namespace Vesper.Views
             _settings.PetReactToMusic = ChkPetReactMusic.IsChecked == true;
             _settings.PetShowControlsAlways = ChkPetControlsAlways.IsChecked == true;
             _settings.PetShowStatsMini = ChkPetStatsMini.IsChecked == true;
+            _settings.PetFreeRoam = ChkPetFreeRoam.IsChecked == true;
+            _settings.PetInteractClock = ChkPiClock.IsChecked == true;
+            _settings.PetInteractMusic = ChkPiMusic.IsChecked == true;
+            _settings.PetInteractPomodoro = ChkPiPomodoro.IsChecked == true;
+            _settings.PetInteractVisualizer = ChkPiVisualizer.IsChecked == true;
+            _settings.PetInteractCalendar = ChkPiCalendar.IsChecked == true;
+            _settings.PetInteractWeather = ChkPiWeather.IsChecked == true;
+            _settings.PetInteractStopwatch = ChkPiStopwatch.IsChecked == true;
+            _settings.PetInteractStats = ChkPiStats.IsChecked == true;
+            _settings.PetInteractionsInitialized = true;
 
             SettingsStore.Save(_settings);
         }
@@ -778,6 +788,15 @@ namespace Vesper.Views
             ChkPetReactMusic.IsChecked = _settings.PetReactToMusic;
             ChkPetControlsAlways.IsChecked = _settings.PetShowControlsAlways;
             ChkPetStatsMini.IsChecked = _settings.PetShowStatsMini;
+            ChkPetFreeRoam.IsChecked = _settings.PetFreeRoam;
+            ChkPiClock.IsChecked = _settings.PetInteractClock;
+            ChkPiMusic.IsChecked = _settings.PetInteractMusic;
+            ChkPiPomodoro.IsChecked = _settings.PetInteractPomodoro;
+            ChkPiVisualizer.IsChecked = _settings.PetInteractVisualizer;
+            ChkPiCalendar.IsChecked = _settings.PetInteractCalendar;
+            ChkPiWeather.IsChecked = _settings.PetInteractWeather;
+            ChkPiStopwatch.IsChecked = _settings.PetInteractStopwatch;
+            ChkPiStats.IsChecked = _settings.PetInteractStats;
 
             BuildPetCoatSwatches();
             RefreshPetStatusCard();
@@ -929,12 +948,43 @@ namespace Vesper.Views
             RefreshPetStatusCard();
         }
 
+        private void BtnPetEnergy_Click(object sender, RoutedEventArgs e)
+        {
+            if (_settings.Pet == null) _settings.Pet = new PetState();
+            _settings.Pet.Energy = 100;
+            _settings.Pet.LastUpdatedUtc = DateTime.UtcNow.ToString("o");
+            SettingsStore.Save(_settings);
+            RefreshPetStatusCard();
+        }
+
         private void BtnPetCurtain_Click(object sender, RoutedEventArgs e)
         {
             if (_settings.Pet == null) _settings.Pet = new PetState();
             _settings.Pet.CurtainOpen = !_settings.Pet.CurtainOpen;
             SettingsStore.Save(_settings);
             RefreshPetStatusCard();
+        }
+
+        private void BtnPetInteractAll_Click(object sender, RoutedEventArgs e)
+        {
+            SetAllPetInteractions(true);
+        }
+
+        private void BtnPetInteractNone_Click(object sender, RoutedEventArgs e)
+        {
+            SetAllPetInteractions(false);
+        }
+
+        private void SetAllPetInteractions(bool enabled)
+        {
+            ChkPiClock.IsChecked = enabled;
+            ChkPiMusic.IsChecked = enabled;
+            ChkPiPomodoro.IsChecked = enabled;
+            ChkPiVisualizer.IsChecked = enabled;
+            ChkPiCalendar.IsChecked = enabled;
+            ChkPiWeather.IsChecked = enabled;
+            ChkPiStopwatch.IsChecked = enabled;
+            ChkPiStats.IsChecked = enabled;
         }
 
         private void BtnPetReset_Click(object sender, RoutedEventArgs e)

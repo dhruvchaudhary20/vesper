@@ -143,6 +143,16 @@ namespace Vesper.Models
         public bool PetReactToMusic { get; set; }
         public bool PetShowControlsAlways { get; set; }
         public bool PetShowStatsMini { get; set; }
+        public bool PetFreeRoam { get; set; }
+        public bool PetInteractClock { get; set; }
+        public bool PetInteractMusic { get; set; }
+        public bool PetInteractPomodoro { get; set; }
+        public bool PetInteractVisualizer { get; set; }
+        public bool PetInteractCalendar { get; set; }
+        public bool PetInteractWeather { get; set; }
+        public bool PetInteractStopwatch { get; set; }
+        public bool PetInteractStats { get; set; }
+        public bool PetInteractionsInitialized { get; set; }
 
         // Multi-page layout, active preset & items
         public int PageCount { get; set; }
@@ -222,6 +232,16 @@ namespace Vesper.Models
             PetReactToMusic = true;
             PetShowControlsAlways = false;
             PetShowStatsMini = true;
+            PetFreeRoam = false;
+            PetInteractClock = true;
+            PetInteractMusic = true;
+            PetInteractPomodoro = true;
+            PetInteractVisualizer = true;
+            PetInteractCalendar = true;
+            PetInteractWeather = true;
+            PetInteractStopwatch = true;
+            PetInteractStats = true;
+            PetInteractionsInitialized = true;
 
             PageCount = 1;
             ActivePage = 0;
@@ -546,6 +566,20 @@ namespace Vesper.Models
                             loaded.Pet.WaterBowlLevel = 84;
                             loaded.Pet.BowlLevelsInitialized = true;
                         }
+                        if (!loaded.PetInteractionsInitialized)
+                        {
+                            loaded.PetInteractClock = true;
+                            loaded.PetInteractMusic = true;
+                            loaded.PetInteractPomodoro = true;
+                            loaded.PetInteractVisualizer = true;
+                            loaded.PetInteractCalendar = true;
+                            loaded.PetInteractWeather = true;
+                            loaded.PetInteractStopwatch = true;
+                            loaded.PetInteractStats = true;
+                            loaded.PetInteractionsInitialized = true;
+                        }
+                        if (string.Equals(loaded.Pet.SpeciesName, "Chihuahua", StringComparison.OrdinalIgnoreCase))
+                            loaded.Pet.SpeciesName = PetSpecies.Dog.ToString();
                         loaded.EnsurePages();
                         return loaded;
                     }
